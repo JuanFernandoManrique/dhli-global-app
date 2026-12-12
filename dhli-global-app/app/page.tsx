@@ -9,7 +9,7 @@ import {
   Search, MapPin, Sliders, Thermometer, Wind, Droplets, Sun, Calendar, Clock, 
   TrendingUp, Globe2, Map as MapIcon, ChevronRight, RotateCcw, Navigation, 
   Trees, Download, Printer, Moon, DollarSign, MessageCircle, Settings, 
-  Beef, Milk, BookOpen, ExternalLink, PlusCircle, Trash2, Lock, ArrowLeft, ArrowRight, X, Activity
+  Beef, Milk, BookOpen, ExternalLink, PlusCircle, Trash2, Lock, ArrowLeft, ArrowRight, X, Activity, ShieldCheck, TrendingDown
 } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, Legend } from 'recharts';
 
@@ -21,26 +21,28 @@ export default function HomePage() {
   const [livestockMode, setLivestockMode] = useState<LivestockMode>('dairy');
   const [showWelcomeSplash, setShowWelcomeSplash] = useState(false);
 
-  // Ubicación y Coordenadas iniciales libres
+  // Ubicación y Coordenadas
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [placeName, setPlaceName] = useState<string>('Selecciona un punto en el globo o busca un municipio');
   const [lat, setLat] = useState<number>(4.57);
   const [lon, setLon] = useState<number>(-74.29);
 
-  // Coordenadas manuales con placeholders de ejemplo (inician vacías)
+  // Coordenadas manuales con ejemplos en el placeholder
   const [manualLat, setManualLat] = useState<string>('');
   const [manualLon, setManualLon] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  // Configuración del Hato y Escenarios Climáticos
+  // Parámetros del hato
   const [hasShade, setHasShade] = useState<boolean>(false);
   const [dairyBreed, setDairyBreed] = useState<DairyBreedType>('holstein');
   const [beefBreed, setBeefBreed] = useState<BeefBreedType>('angus');
   const [yieldLevel, setYieldLevel] = useState<YieldLevel>('medium');
-  const [scenario, setScenario] = useState<'ssp245' | 'ssp585'>('ssp245');
   const [nightCoolingHours, setNightCoolingHours] = useState<number>(6);
+
+  // Control interactivo de escenarios IPCC en el gráfico (Ambos, solo SSP2-4.5 o solo SSP5-8.5)
+  const [chartScenarioView, setChartScenarioView] = useState<'both' | 'ssp245' | 'ssp585'>('both');
 
   // Módulo Financiero
   const [showFinanceModal, setShowFinanceModal] = useState<boolean>(false);
@@ -83,7 +85,6 @@ export default function HomePage() {
 
   const [showManualModal, setShowManualModal] = useState(false);
 
-  // Carga del visor 3D
   useEffect(() => {
     if (typeof window !== 'undefined' && !customElements.get('model-viewer')) {
       const script = document.createElement('script');
@@ -140,11 +141,25 @@ export default function HomePage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // CÁLCULO BIOFÍSICO DIRECTO Y REACTIVO
-  const currentBGT = estimateBGT(temp, rh, ws, sr, hasShade);
+  // ============================================================================
+  // CÁLCULO DE LOS 2 ÍNDICES: BASE (A PLENO SOL) VS. CORREGIDO (CON SOMBRA Y RAZA)
+  // ============================================================================
+
+  // 1. Índice Ambiental Base (Sin sombra / Pleno sol, raza estándar testigo)
+  const rawBGT = estimateBGT(temp, rh, ws, sr, false);
+  const rawResult = livestockMode === 'dairy'
+    ? calculateDHLI(rawBGT, rh, 'es', 'holstein', 'high')
+    : calculateHLI_Beef(rawBGT, rh, ws, 'es', 'angus');
+
+  // 2. Índice Corregido Efectivo (Atenuación por sombra activa + Raza adaptada + Nivel de producción)
+  const correctedBGT = estimateBGT(temp, rh, ws, sr, hasShade);
   const result = livestockMode === 'dairy'
-    ? calculateDHLI(currentBGT, rh, 'es', dairyBreed, yieldLevel)
-    : calculateHLI_Beef(currentBGT, rh, ws, 'es', beefBreed);
+    ? calculateDHLI(correctedBGT, rh, 'es', dairyBreed, yieldLevel)
+    : calculateHLI_Beef(correctedBGT, rh, ws, 'es', beefBreed);
+
+  // Alivio térmico obtenido
+  const thermalRelief = Math.max(0, +(rawResult.indexVal - result.indexVal).toFixed(1));
+  const bgtRelief = Math.max(0, +(rawBGT - result.bgt).toFixed(1));
 
   const dailyPhysicalLost = livestockMode === 'dairy'
     ? (result as any).milkLoss * animalCount
@@ -183,7 +198,7 @@ export default function HomePage() {
         newLon,
         2100,
         hasShade,
-        scenario,
+        'ssp245',
         livestockMode,
         dairyBreed,
         beefBreed,
@@ -225,19 +240,19 @@ export default function HomePage() {
     const dateStr = `${selectedDay}/${selectedMonth + 1}/${selectedYear} - ${selectedHour}:00`;
     const indexName = livestockMode === 'dairy' ? 'DHLI' : 'HLI';
     const impactText = livestockMode === 'dairy'
-      ? `Pérdida esperada: -${(result as any).milkLoss} L/vaca/día (${dailyPhysicalLost.toFixed(0)} L/día en el lote)`
+      ? `Pérdida esperada: -${(result as any).milkLoss} L/vaca/día (${dailyPhysicalLost.toFixed(0)} L/día en hato)`
       : `Caída en ganancia: -${(result as any).adgLoss} kg/día/novillo`;
 
     const msg = `🚨 Alerta de estrés térmico bovino (${indexName})\n` +
       `📍 Predio: ${placeName}\n` +
       `🐄 Sistema: ${livestockMode === 'dairy' ? `Leche (${dairyBreed})` : `Carne (${beefBreed})`}\n` +
       `📅 Fecha: ${dateStr}\n` +
-      `🌡️ Índice actual: ${result.indexVal} (${result.category})\n` +
+      `🌡️ Índice actual (base): ${rawResult.indexVal} | Corregido: ${result.indexVal}\n` +
       `💨 Clima: ${temp}°C | HR: ${rh}% | BGT: ${result.bgt}°C\n` +
       `📉 Impacto productivo: ${impactText}\n` +
       `💰 Pérdida económica: $${dailyMoneyLost.toLocaleString()} ${currencySymbol}/día\n` +
       `🌱 Sombra: ${hasShade ? 'Mitigada (80%)' : 'A pleno sol'}\n\n` +
-      `Plataforma: https://dhli-global-app.vercel.app`;
+      `Plataforma oficial: https://dhli-global-app.vercel.app`;
 
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
   };
@@ -286,7 +301,7 @@ export default function HomePage() {
     } catch {}
   };
 
-  // DATOS CON AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES
+  // DATOS CON AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES (SSP2-4.5 vs SSP5-8.5)
   const getHoursList = () => {
     return Array.from({ length: 24 }, (_, i) => {
       const peak = i >= 11 && i <= 16 ? (i === 13 || i === 14 ? 8 : 6) : i < 6 ? -5 : 0;
@@ -326,7 +341,7 @@ export default function HomePage() {
     });
   };
 
-  // 5. GRÁFICO DE LÍNEAS PROYECTADO DESDE EL AÑO SELECCIONADO EN ADELANTE (HASTA 2100)
+  // Gráfico de líneas proyectado desde el año seleccionado en adelante (hasta 2100)
   const getYearsList = () => {
     const startYear = Math.max(1980, selectedYear);
     const totalYears = 2100 - startYear + 1;
@@ -410,12 +425,19 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* CABECERA PRINCIPAL: TÍTULO EN SENTENCE CASING */}
+      {/* 1. CABECERA: ICONOS ILUMINADOS CON COLOR VIBRANTE */}
       <header className="sticky top-0 z-40 bg-[#060A08]/90 backdrop-blur-xl border-b border-white/10 px-4 md:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
           
           <div className="flex items-center gap-3">
-            <span className="text-3xl">{livestockMode === 'dairy' ? '🥛' : '🥩'}</span>
+            {/* Contenedor iluminado con color */}
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg border transition-all ${
+              livestockMode === 'dairy' 
+                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-emerald-500/20' 
+                : 'bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-500/20'
+            }`}>
+              {livestockMode === 'dairy' ? '🥛' : '🥩'}
+            </div>
             <div>
               <h1 className="font-black text-xl md:text-2xl tracking-tight text-white block">
                 Monitor global de estrés térmico bovino
@@ -426,26 +448,27 @@ export default function HomePage() {
             </div>
           </div>
 
+          {/* Selector Leche vs Carne con iconos a color */}
           <div className="flex bg-black/60 p-1.5 rounded-2xl border border-white/10">
             <button
               onClick={() => { setLivestockMode('dairy'); setUnitPrice(2200); }}
-              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition ${
+              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 transition ${
                 livestockMode === 'dairy'
-                  ? 'bg-emerald-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20'
+                  ? 'bg-emerald-500 text-slate-950 font-black shadow-lg shadow-emerald-500/30'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Milk className="w-4 h-4" /> Bovinos de leche (DHLI)
+              <Milk className={`w-4 h-4 ${livestockMode === 'dairy' ? 'text-slate-950' : 'text-emerald-400'}`} /> Bovinos de leche (DHLI)
             </button>
             <button
               onClick={() => { setLivestockMode('beef'); setUnitPrice(8500); }}
-              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition ${
+              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 transition ${
                 livestockMode === 'beef'
-                  ? 'bg-rose-600 text-white font-black shadow-lg shadow-rose-600/20'
+                  ? 'bg-rose-600 text-white font-black shadow-lg shadow-rose-600/30'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Beef className="w-4 h-4" /> Bovinos de carne (HLI)
+              <Beef className={`w-4 h-4 ${livestockMode === 'beef' ? 'text-white' : 'text-rose-400'}`} /> Bovinos de carne (HLI)
             </button>
           </div>
 
@@ -507,7 +530,7 @@ export default function HomePage() {
               />
             </div>
 
-            {/* 1. MODELO 3D MÁS GRANDE (h-64 md:h-72) CON AURA REACTIVA */}
+            {/* Animal 3D agrandado */}
             <div
               className="md:col-span-4 h-64 md:h-72 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
               style={{
@@ -530,7 +553,7 @@ export default function HomePage() {
         {/* DISTRIBUCIÓN EN 2 COLUMNAS */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + EVALUACIÓN FISIOLÓGICA */}
+          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + 4. EVALUACIÓN FISIOLÓGICA CLÍNICA RESTAURADA */}
           <div className="lg:col-span-7 space-y-4">
             
             <div className="relative rounded-3xl overflow-hidden border border-emerald-500/20 bg-[#080E0C] shadow-2xl h-[520px] w-full">
@@ -550,27 +573,59 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* CELDA DE EVALUACIÓN FISIOLÓGICA */}
-            <div className="bg-[#0C1511] p-5 rounded-3xl border border-emerald-500/20 shadow-xl space-y-2.5">
+            {/* 4. CELDA DE EVALUACIÓN FISIOLÓGICA CLÍNICA EXACTA DE DHLI-CALCULATOR */}
+            <div className="bg-[#0C1511] p-5 rounded-3xl border border-emerald-500/30 shadow-xl space-y-3">
               <div className="flex justify-between items-center text-xs md:text-sm">
-                <span className="font-bold text-white flex items-center gap-1.5">
-                  <Activity className="w-4 h-4 text-emerald-400" /> Evaluación zootécnica y balance fisiológico
+                <span className="font-bold text-white flex items-center gap-1.5 text-sm md:text-base">
+                  <Activity className="w-5 h-5 text-emerald-400" /> Diagnóstico fisiológico y balance homeotérmico
                 </span>
-                <span className="text-emerald-400 font-mono font-bold">{placeName}</span>
+                <span className="px-3 py-1 rounded-full text-xs font-bold border" style={{ backgroundColor: `${result.color}20`, borderColor: `${result.color}60`, color: result.color }}>
+                  {result.category}
+                </span>
               </div>
-              <p className="text-xs md:text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-2">
+
+              {/* Descripción médica y zootécnica de dhli-calculator.ts */}
+              <p className="text-xs md:text-sm text-slate-200 leading-relaxed border-t border-white/10 pt-2.5 font-medium">
                 {result.meaning}
               </p>
-              <div className="flex flex-wrap gap-4 text-xs text-slate-300 border-t border-white/5 pt-2 font-medium">
-                <div>Umbral de claudicación: <strong className="text-white">{livestockMode === 'dairy' ? '25 DHLI' : '77 HLI'}</strong></div>
-                <div>Atenuación por sombra: <strong className={hasShade ? 'text-teal-300' : 'text-amber-300'}>{hasShade ? '80% (Activa)' : 'Inactiva (Pleno sol)'}</strong></div>
-                <div>Enfriamiento nocturno: <strong className="text-white">{nightCoolingHours}h</strong></div>
+
+              {/* Ficha técnica de claudicación térmica */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2 border-t border-white/10 text-xs text-slate-300">
+                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                  <span className="text-[11px] text-slate-400 block">Umbral racial:</span>
+                  <strong className="text-white text-xs font-mono">
+                    {livestockMode === 'dairy' 
+                      ? (dairyBreed === 'holstein' ? '22 - 25 DHLI' : dairyBreed === 'jersey' ? '32 DHLI' : dairyBreed === 'girolando' ? '38 DHLI' : '42 DHLI')
+                      : (beefBreed === 'angus' ? '77 HLI' : beefBreed === 'brangus' ? '80 HLI' : '84 HLI')}
+                  </strong>
+                </div>
+
+                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                  <span className="text-[11px] text-slate-400 block">Respiración / Jadeo:</span>
+                  <strong className="text-emerald-400 text-xs font-mono">
+                    {result.indexVal < thresholdLineValue ? '≤ 60 rpm (PS=0)' : result.indexVal < 50 ? '60 - 90 rpm (PS=1)' : result.indexVal < 75 ? '90 - 120 rpm (PS=2)' : '> 120 rpm (PS≥3)'}
+                  </strong>
+                </div>
+
+                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                  <span className="text-[11px] text-slate-400 block">Sombra mitigada:</span>
+                  <strong className={hasShade ? 'text-teal-300 text-xs' : 'text-amber-300 text-xs'}>
+                    {hasShade ? '80% (Activa: -' + bgtRelief + '°C BGT)' : '0% (A pleno sol)'}
+                  </strong>
+                </div>
+
+                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                  <span className="text-[11px] text-slate-400 block">Descanso nocturno:</span>
+                  <strong className={`text-xs font-mono ${nightCoolingHours >= 6 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    {nightCoolingHours}h ({nightCoolingHours >= 6 ? 'Óptimo' : 'Alerta'})
+                  </strong>
+                </div>
               </div>
             </div>
 
           </div>
 
-          {/* COLUMNA DERECHA: CONTROLES, RAZAS, ESCENARIOS Y MÉTRICAS */}
+          {/* COLUMNA DERECHA: CONTROLES, RAZAS Y 3. DOBLE ÍNDICE EVIDENTE */}
           <div className="lg:col-span-5 space-y-4">
             
             {/* Buscador */}
@@ -619,11 +674,11 @@ export default function HomePage() {
               </button>
               <button
                 onClick={() => setHasShade(!hasShade)}
-                className={`py-2.5 rounded-xl text-xs md:text-sm font-bold border transition flex items-center justify-center gap-1 ${
-                  hasShade ? 'bg-teal-600/30 border-teal-500 text-teal-300' : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                className={`py-2.5 rounded-xl text-xs md:text-sm font-bold border transition flex items-center justify-center gap-1.5 ${
+                  hasShade ? 'bg-teal-600/30 border-teal-500 text-teal-300 shadow-lg shadow-teal-500/20' : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                 }`}
               >
-                {hasShade ? <Trees className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+                {hasShade ? <Trees className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
                 {hasShade ? 'Con sombra (80%)' : 'A pleno sol'}
               </button>
               <button
@@ -682,8 +737,8 @@ export default function HomePage() {
                     className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium"
                   >
                     <option value="holstein">Holstein / Frisón (Umbral 22-25)</option>
-                    <option value="jersey">Jersey (Umbral 32)</option>
-                    <option value="girolando">Girolando (Umbral 38)</option>
+                    <option value="jersey">Jersey (Umbral 32 - Tolerancia +7)</option>
+                    <option value="girolando">Girolando (Umbral 38 - Trópico)</option>
                     <option value="cross">Doble propósito (Umbral 42)</option>
                   </select>
                 ) : (
@@ -709,73 +764,69 @@ export default function HomePage() {
                     onChange={(e) => setYieldLevel(e.target.value as YieldLevel)}
                     className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium"
                   >
-                    <option value="high">Alta producción (&gt; 35 L)</option>
-                    <option value="medium">Producción media (20-30 L)</option>
-                    <option value="low">Baja producción (&lt; 15 L)</option>
+                    <option value="high">Alta producción (&gt; 35 L/día)</option>
+                    <option value="medium">Producción media (20-30 L/día)</option>
+                    <option value="low">Baja producción (&lt; 15 L/día)</option>
                   </select>
                 ) : (
                   <select className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium">
-                    <option>Pastoreo intensivo</option>
-                    <option>Confinamiento (Feedlot)</option>
-                    <option>Levante y cría</option>
+                    <option>Pastoreo con suplementación</option>
+                    <option>Confinamiento total (Feedlot)</option>
+                    <option>Levante y cría extensiva</option>
                   </select>
                 )}
               </div>
             </div>
 
-            {/* Selector de Escenarios Climáticos IPCC */}
-            <div className="text-xs md:text-sm">
-              <label className="text-xs text-slate-300 font-semibold block mb-1">
-                Escenario climático (IPCC)
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setScenario('ssp245')}
-                  className={`py-2 px-2.5 rounded-xl text-xs md:text-sm font-bold border transition ${
-                    scenario === 'ssp245'
-                      ? 'bg-blue-600/30 border-blue-400 text-blue-300'
-                      : 'bg-[#0D1512] border-white/10 text-slate-400'
-                  }`}
-                >
-                  SSP2-4.5 (Moderado)
-                </button>
-                <button
-                  onClick={() => setScenario('ssp585')}
-                  className={`py-2 px-2.5 rounded-xl text-xs md:text-sm font-bold border transition ${
-                    scenario === 'ssp585'
-                      ? 'bg-red-600/30 border-red-400 text-red-300'
-                      : 'bg-[#0D1512] border-white/10 text-slate-400'
-                  }`}
-                >
-                  SSP5-8.5 (Extremo)
-                </button>
-              </div>
-            </div>
-
-            {/* Gran Tarjeta de Índice */}
-            <div className="p-5 rounded-3xl border border-emerald-500/30 bg-[#0C1511] shadow-xl flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest block">
-                  {livestockMode === 'dairy' ? 'Índice DHLI' : 'Índice HLI'}
+            {/* 3. DOBLE ÍNDICE EVIDENTE: BASE AMBIENTAL (PLENO SOL) VS. EFECTIVO CORREGIDO */}
+            <div className="grid grid-cols-2 gap-3">
+              
+              {/* Tarjeta 1: Índice Ambiental Base (Sin sombra / Pleno sol) */}
+              <div className="p-4 rounded-3xl border border-white/10 bg-[#0C1511] shadow-xl space-y-1">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Índice base (A pleno sol)
                 </span>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-5xl font-black font-mono text-white" style={{ color: result.color }}>
-                    {result.indexVal}
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-black font-mono text-slate-200">
+                    {rawResult.indexVal}
                   </span>
-                  <span className="text-xs md:text-sm text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
+                  <span className="text-xs text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
+                </div>
+                <div className="text-[11px] font-semibold text-slate-300">
+                  {rawResult.category}
+                </div>
+                <div className="text-[10px] text-slate-400 border-t border-white/5 pt-1">
+                  BGT testigo: <strong>{rawBGT} °C</strong>
                 </div>
               </div>
 
-              <div
-                className="px-3.5 py-1.5 rounded-full text-xs md:text-sm font-bold border"
-                style={{
-                  backgroundColor: `${result.color}20`,
-                  borderColor: `${result.color}60`,
-                  color: result.color,
-                }}
-              >
-                {result.indexVal > thresholdLineValue ? `Sobre el umbral (${thresholdLineValue})` : 'Zona de confort'}
+              {/* Tarjeta 2: Índice Corregido Efectivo (Con sombra activa + biotipo racial) */}
+              <div className="p-4 rounded-3xl border border-emerald-500/40 bg-[#0D1914] shadow-xl space-y-1 relative overflow-hidden">
+                <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">
+                  Índice corregido en hato
+                </span>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-black font-mono text-white" style={{ color: result.color }}>
+                    {result.indexVal}
+                  </span>
+                  <span className="text-xs text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
+                </div>
+                <div className="text-[11px] font-bold" style={{ color: result.color }}>
+                  {result.category}
+                </div>
+
+                {/* Badge de alivio térmico obtenido */}
+                {thermalRelief > 0 ? (
+                  <div className="text-[10px] text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-md font-bold flex items-center gap-1 border border-emerald-500/30">
+                    <TrendingDown className="w-3 h-3 text-emerald-400" /> Alivio: -{thermalRelief} pts
+                  </div>
+                ) : (
+                  <div className="text-[10px] text-slate-400 border-t border-white/5 pt-1">
+                    BGT: <strong>{result.bgt} °C</strong>
+                  </div>
+                )}
               </div>
+
             </div>
 
             {/* Cuadrícula de Clima de 2x2 */}
@@ -793,15 +844,15 @@ export default function HomePage() {
                 <span className="text-lg font-bold font-mono text-white">{ws} m/s</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Radiación</span>
-                <span className="text-lg font-bold font-mono text-white">{hasShade ? `${(sr * 0.2).toFixed(0)} W/m²` : `${sr} W/m²`}</span>
+                <span className="text-xs text-slate-400 block">Radiación incidente</span>
+                <span className="text-lg font-bold font-mono text-white">{hasShade ? `${(sr * 0.2).toFixed(0)} W/m² (Sombra)` : `${sr} W/m²`}</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
                 <span className="text-xs text-slate-400 block">Globo negro (BGT)</span>
                 <span className="text-base font-bold font-mono text-amber-400">{result.bgt} °C</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Impacto estimado</span>
+                <span className="text-xs text-slate-400 block">Impacto productivo</span>
                 <span className="text-base font-bold font-mono text-red-400">
                   {livestockMode === 'dairy'
                     ? `-${(result as any).milkLoss} L/vaca/día`
@@ -814,7 +865,7 @@ export default function HomePage() {
 
         </div>
 
-        {/* 2. TÍTULO DEL SIMULADOR + GRÁFICO PROYECTADO DESDE EL AÑO EN ADELANTE */}
+        {/* 2. SIMULADOR MULTIESCALA: SELECTOR DIRECTO DE ESCENARIOS IPCC DENTRO DEL GRÁFICO */}
         <div className="bg-[#0A110D] p-6 rounded-3xl border border-emerald-500/20 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div>
@@ -823,24 +874,48 @@ export default function HomePage() {
               </h3>
               <div className="flex items-center gap-1.5 text-xs md:text-sm text-emerald-400 font-mono mt-0.5">
                 <button onClick={() => setDrillLevel('year')} className={drillLevel === 'year' ? 'font-bold text-white underline' : 'hover:text-white'}>
-                  Años
+                  Años ({selectedYear} - 2100)
                 </button>
-                <ChevronRight className="w-4 h-4 text-slate-600" />
+                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
                 <button onClick={() => setDrillLevel('month')} className={drillLevel === 'month' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Meses ({selectedYear})
                 </button>
-                <ChevronRight className="w-4 h-4 text-slate-600" />
+                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
                 <button onClick={() => setDrillLevel('day')} className={drillLevel === 'day' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Días ({mesesNombres[selectedMonth]})
                 </button>
-                <ChevronRight className="w-4 h-4 text-slate-600" />
+                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
                 <button onClick={() => setDrillLevel('hour')} className={drillLevel === 'hour' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Horas (Día {selectedDay})
                 </button>
               </div>
             </div>
 
+            {/* Selectores de Escenario y Fecha */}
             <div className="flex flex-wrap items-center gap-2 text-xs md:text-sm">
+              
+              {/* SELECTOR DE ESCENARIOS IPCC DIRECTO EN EL GRÁFICO */}
+              <div className="flex bg-black/60 p-1 rounded-xl border border-white/10 text-xs font-semibold">
+                <button
+                  onClick={() => setChartScenarioView('both')}
+                  className={`px-2.5 py-1 rounded-lg transition ${chartScenarioView === 'both' ? 'bg-emerald-500 text-black font-bold' : 'text-slate-300'}`}
+                >
+                  Ambos escenarios
+                </button>
+                <button
+                  onClick={() => setChartScenarioView('ssp245')}
+                  className={`px-2.5 py-1 rounded-lg transition ${chartScenarioView === 'ssp245' ? 'bg-blue-600 text-white font-bold' : 'text-slate-300'}`}
+                >
+                  Solo SSP2-4.5
+                </button>
+                <button
+                  onClick={() => setChartScenarioView('ssp585')}
+                  className={`px-2.5 py-1 rounded-lg transition ${chartScenarioView === 'ssp585' ? 'bg-red-600 text-white font-bold' : 'text-slate-300'}`}
+                >
+                  Solo SSP5-8.5
+                </button>
+              </div>
+
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
@@ -909,25 +984,29 @@ export default function HomePage() {
                   label={{ value: `Umbral crítico · ${thresholdLineValue}`, fill: '#EF4444', fontSize: 11, position: 'right' }}
                 />
 
-                <Line
-                  type="monotone"
-                  dataKey="ssp245"
-                  name="SSP2-4.5 (Trayectoria moderada)"
-                  stroke="#38BDF8"
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 6, stroke: '#FFFFFF', strokeWidth: 2, fill: '#38BDF8' }}
-                />
+                {(chartScenarioView === 'both' || chartScenarioView === 'ssp245') && (
+                  <Line
+                    type="monotone"
+                    dataKey="ssp245"
+                    name="SSP2-4.5 (Trayectoria moderada)"
+                    stroke="#38BDF8"
+                    strokeWidth={2.8}
+                    dot={false}
+                    activeDot={{ r: 6, stroke: '#FFFFFF', strokeWidth: 2, fill: '#38BDF8' }}
+                  />
+                )}
 
-                <Line
-                  type="monotone"
-                  dataKey="ssp585"
-                  name="SSP5-8.5 (Trayectoria extrema)"
-                  stroke="#EF4444"
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 6, stroke: '#FFFFFF', strokeWidth: 2, fill: '#EF4444' }}
-                />
+                {(chartScenarioView === 'both' || chartScenarioView === 'ssp585') && (
+                  <Line
+                    type="monotone"
+                    dataKey="ssp585"
+                    name="SSP5-8.5 (Trayectoria extrema)"
+                    stroke="#EF4444"
+                    strokeWidth={2.8}
+                    dot={false}
+                    activeDot={{ r: 6, stroke: '#FFFFFF', strokeWidth: 2, fill: '#EF4444' }}
+                  />
+                )}
 
                 <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
               </LineChart>
@@ -935,7 +1014,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* 3. MAPA DE CALOR SINCRONIZADO CON CONTROLES COMPLETOS */}
+        {/* MAPA DE CALOR SINCRONIZADO CON INTERVALO PERSONALIZADO */}
         <DepartmentHeatMap
           lat={lat}
           lon={lon}
@@ -1032,7 +1111,7 @@ export default function HomePage() {
                       <select
                         value={newCategory}
                         onChange={(e) => setNewCategory(e.target.value)}
-                        className="w-full bg-black/60 border border-white/10 rounded-lg px-2 py-1.5 text-white"
+                        className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
                       >
                         <option value="Noticia">Noticia</option>
                         <option value="Investigación">Investigación</option>
