@@ -21,20 +21,20 @@ export default function HomePage() {
   const [livestockMode, setLivestockMode] = useState<LivestockMode>('dairy');
   const [showWelcomeSplash, setShowWelcomeSplash] = useState(false);
 
-  // Por defecto en Globo 3D sin punto inicial bloqueado
+  // Ubicación y Coordenadas iniciales libres
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [placeName, setPlaceName] = useState<string>('Selecciona un punto en el globo o busca un municipio');
   const [lat, setLat] = useState<number>(4.57);
   const [lon, setLon] = useState<number>(-74.29);
 
-  // Coordenadas manuales con ejemplos en el placeholder (inician vacías)
+  // Coordenadas manuales con placeholders de ejemplo (inician vacías)
   const [manualLat, setManualLat] = useState<string>('');
   const [manualLon, setManualLon] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  // Parámetros del hato y Escenarios Climáticos IPCC
+  // Configuración del Hato y Escenarios Climáticos
   const [hasShade, setHasShade] = useState<boolean>(false);
   const [dairyBreed, setDairyBreed] = useState<DairyBreedType>('holstein');
   const [beefBreed, setBeefBreed] = useState<BeefBreedType>('angus');
@@ -61,7 +61,7 @@ export default function HomePage() {
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
   const [selectedHour, setSelectedHour] = useState<number>(14);
 
-  // Variables Climáticas (Con radiación diurna de muestra para ver el efecto inmediato de sombra)
+  // Variables Climáticas
   const [temp, setTemp] = useState(30.0);
   const [rh, setRh] = useState(65);
   const [ws, setWs] = useState(2.2);
@@ -83,6 +83,7 @@ export default function HomePage() {
 
   const [showManualModal, setShowManualModal] = useState(false);
 
+  // Carga del visor 3D
   useEffect(() => {
     if (typeof window !== 'undefined' && !customElements.get('model-viewer')) {
       const script = document.createElement('script');
@@ -285,7 +286,7 @@ export default function HomePage() {
     } catch {}
   };
 
-  // DATOS CON AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES (SSP2-4.5 vs SSP5-8.5)
+  // DATOS CON AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES
   const getHoursList = () => {
     return Array.from({ length: 24 }, (_, i) => {
       const peak = i >= 11 && i <= 16 ? (i === 13 || i === 14 ? 8 : 6) : i < 6 ? -5 : 0;
@@ -325,9 +326,13 @@ export default function HomePage() {
     });
   };
 
+  // 5. GRÁFICO DE LÍNEAS PROYECTADO DESDE EL AÑO SELECCIONADO EN ADELANTE (HASTA 2100)
   const getYearsList = () => {
-    return Array.from({ length: 121 }, (_, i) => {
-      const y = 1980 + i;
+    const startYear = Math.max(1980, selectedYear);
+    const totalYears = 2100 - startYear + 1;
+
+    return Array.from({ length: totalYears }, (_, i) => {
+      const y = startYear + i;
       const factorSSP245 = Math.max(0, (y - 2024) * 0.11);
       const factorSSP585 = Math.max(0, (y - 2024) * 0.24);
       return {
@@ -377,9 +382,9 @@ export default function HomePage() {
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl border border-emerald-500/30 shadow-2xl max-w-xl w-full p-8 text-center space-y-6">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/80">Plataforma zootécnica de precisión</span>
-              <h2 className="text-2xl font-black text-white mt-1">Selecciona el tipo de producción</h2>
-              <p className="text-xs text-slate-400 mt-1">Configura los modelos bioclimáticos para tu predio.</p>
+              <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">Plataforma zootécnica de precisión</span>
+              <h2 className="text-2xl md:text-3xl font-black text-white mt-1">Selecciona el tipo de producción</h2>
+              <p className="text-xs md:text-sm text-slate-300 mt-1">Configura los modelos bioclimáticos para tu predio.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -388,8 +393,8 @@ export default function HomePage() {
                 className="p-5 rounded-2xl border-2 border-emerald-500/40 hover:border-emerald-400 bg-emerald-950/20 hover:bg-emerald-950/40 transition text-left space-y-2 group"
               >
                 <span className="text-3xl block group-hover:scale-110 transition">🥛</span>
-                <div className="font-bold text-white text-sm">Bovinos de leche (DHLI)</div>
-                <div className="text-[11px] text-emerald-400 font-medium leading-tight">Modelo DHLI (Lees et al., 2018)</div>
+                <div className="font-bold text-white text-base">Bovinos de leche (DHLI)</div>
+                <div className="text-xs text-emerald-400 font-medium leading-tight">Modelo DHLI (Lees et al., 2018)</div>
               </button>
 
               <button
@@ -397,8 +402,8 @@ export default function HomePage() {
                 className="p-5 rounded-2xl border-2 border-rose-500/40 hover:border-rose-400 bg-rose-950/20 hover:bg-rose-950/40 transition text-left space-y-2 group"
               >
                 <span className="text-3xl block group-hover:scale-110 transition">🥩</span>
-                <div className="font-bold text-white text-sm">Bovinos de carne (HLI)</div>
-                <div className="text-[11px] text-rose-400 font-medium leading-tight">Modelo HLI (Gaughan et al., 2008)</div>
+                <div className="font-bold text-white text-base">Bovinos de carne (HLI)</div>
+                <div className="text-xs text-rose-400 font-medium leading-tight">Modelo HLI (Gaughan et al., 2008)</div>
               </button>
             </div>
           </div>
@@ -415,7 +420,7 @@ export default function HomePage() {
               <h1 className="font-black text-xl md:text-2xl tracking-tight text-white block">
                 Monitor global de estrés térmico bovino
               </h1>
-              <span className={`text-xs font-semibold ${livestockMode === 'dairy' ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <span className={`text-xs md:text-sm font-semibold ${livestockMode === 'dairy' ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {livestockMode === 'dairy' ? 'Sistema lechero (DHLI · Lees et al., 2018)' : 'Sistema cárnico (HLI · Gaughan et al., 2008)'}
               </span>
             </div>
@@ -424,20 +429,20 @@ export default function HomePage() {
           <div className="flex bg-black/60 p-1.5 rounded-2xl border border-white/10">
             <button
               onClick={() => { setLivestockMode('dairy'); setUnitPrice(2200); }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition ${
                 livestockMode === 'dairy'
                   ? 'bg-emerald-500 text-slate-950 font-black shadow-lg shadow-emerald-500/20'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               <Milk className="w-4 h-4" /> Bovinos de leche (DHLI)
             </button>
             <button
               onClick={() => { setLivestockMode('beef'); setUnitPrice(8500); }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition ${
                 livestockMode === 'beef'
                   ? 'bg-rose-600 text-white font-black shadow-lg shadow-rose-600/20'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               <Beef className="w-4 h-4" /> Bovinos de carne (HLI)
@@ -446,9 +451,9 @@ export default function HomePage() {
 
           <button
             onClick={() => setShowManualModal(true)}
-            className="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-white/10"
+            className="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-slate-200 rounded-xl text-xs md:text-sm font-semibold flex items-center gap-1.5 border border-white/10"
           >
-            <BookOpen className="w-3.5 h-3.5 text-blue-400" /> Manual de usuario
+            <BookOpen className="w-4 h-4 text-blue-400" /> Manual de usuario
           </button>
 
         </div>
@@ -456,21 +461,21 @@ export default function HomePage() {
 
       <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
 
-        {/* HERO: CARRUSEL CON ANIMAL 3D MÁS GRANDE (h-56) Y COLOR REACTIVO */}
+        {/* HERO: CARRUSEL CON ANIMAL 3D MÁS GRANDE (h-64 md:h-72) */}
         <div className="relative rounded-3xl border border-white/10 p-6 md:p-8 bg-gradient-to-r from-emerald-950/20 via-[#0A120E] to-black shadow-2xl overflow-hidden">
           <div className="flex justify-between items-center mb-3">
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 {newsList[activeNewsIdx]?.category || 'Novedad'}
               </span>
-              <span className="text-[11px] text-slate-400">{newsList[activeNewsIdx]?.date}</span>
+              <span className="text-xs text-slate-400">{newsList[activeNewsIdx]?.date}</span>
             </div>
 
             <button
               onClick={() => setShowNewsAdminModal(true)}
               className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-semibold border border-white/10 flex items-center gap-1.5"
             >
-              <Lock className="w-3 h-3 text-slate-400" /> Administrar noticias
+              <Lock className="w-3.5 h-3.5 text-slate-400" /> Administrar noticias
             </button>
           </div>
 
@@ -480,7 +485,7 @@ export default function HomePage() {
               <h2 className="text-xl md:text-2xl font-black text-white leading-tight">
                 {newsList[activeNewsIdx]?.title}
               </h2>
-              <p className="text-xs text-slate-300 leading-relaxed font-normal">
+              <p className="text-xs md:text-sm text-slate-300 leading-relaxed font-normal">
                 {newsList[activeNewsIdx]?.summary}
               </p>
               <div className="flex gap-2 pt-2">
@@ -494,7 +499,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="md:col-span-3 h-40 rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+            <div className="md:col-span-3 h-44 rounded-2xl overflow-hidden border border-white/10 shadow-lg">
               <img
                 src={newsList[activeNewsIdx]?.imageUrl}
                 alt="Noticia"
@@ -502,10 +507,11 @@ export default function HomePage() {
               />
             </div>
 
+            {/* 1. MODELO 3D MÁS GRANDE (h-64 md:h-72) CON AURA REACTIVA */}
             <div
-              className="md:col-span-4 h-56 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
+              className="md:col-span-4 h-64 md:h-72 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
               style={{
-                filter: `drop-shadow(0 0 25px ${result.color}88)`,
+                filter: `drop-shadow(0 0 30px ${result.color}88)`,
               }}
             >
               {React.createElement('model-viewer', {
@@ -524,7 +530,7 @@ export default function HomePage() {
         {/* DISTRIBUCIÓN EN 2 COLUMNAS */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + EVALUACIÓN FISIOLÓGICA DEBAJO */}
+          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + EVALUACIÓN FISIOLÓGICA */}
           <div className="lg:col-span-7 space-y-4">
             
             <div className="relative rounded-3xl overflow-hidden border border-emerald-500/20 bg-[#080E0C] shadow-2xl h-[520px] w-full">
@@ -545,17 +551,17 @@ export default function HomePage() {
             </div>
 
             {/* CELDA DE EVALUACIÓN FISIOLÓGICA */}
-            <div className="bg-[#0C1511] p-4 rounded-3xl border border-emerald-500/20 shadow-xl space-y-2">
-              <div className="flex justify-between items-center text-xs">
+            <div className="bg-[#0C1511] p-5 rounded-3xl border border-emerald-500/20 shadow-xl space-y-2.5">
+              <div className="flex justify-between items-center text-xs md:text-sm">
                 <span className="font-bold text-white flex items-center gap-1.5">
                   <Activity className="w-4 h-4 text-emerald-400" /> Evaluación zootécnica y balance fisiológico
                 </span>
                 <span className="text-emerald-400 font-mono font-bold">{placeName}</span>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed border-t border-white/5 pt-2">
+              <p className="text-xs md:text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-2">
                 {result.meaning}
               </p>
-              <div className="flex flex-wrap gap-3 text-[11px] text-slate-400 border-t border-white/5 pt-2">
+              <div className="flex flex-wrap gap-4 text-xs text-slate-300 border-t border-white/5 pt-2 font-medium">
                 <div>Umbral de claudicación: <strong className="text-white">{livestockMode === 'dairy' ? '25 DHLI' : '77 HLI'}</strong></div>
                 <div>Atenuación por sombra: <strong className={hasShade ? 'text-teal-300' : 'text-amber-300'}>{hasShade ? '80% (Activa)' : 'Inactiva (Pleno sol)'}</strong></div>
                 <div>Enfriamiento nocturno: <strong className="text-white">{nightCoolingHours}h</strong></div>
@@ -564,7 +570,7 @@ export default function HomePage() {
 
           </div>
 
-          {/* COLUMNA DERECHA: CONTROLES, RAZAS, ESCENARIOS Y MÉTRICAS AGRUPADAS */}
+          {/* COLUMNA DERECHA: CONTROLES, RAZAS, ESCENARIOS Y MÉTRICAS */}
           <div className="lg:col-span-5 space-y-4">
             
             {/* Buscador */}
@@ -574,11 +580,11 @@ export default function HomePage() {
                 placeholder="Buscar municipio, departamento o país (ej. Sopó, Montería, Rafaela)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-[#0D1512] border border-emerald-500/30 rounded-2xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                className="w-full pl-10 pr-4 py-3 bg-[#0D1512] border border-emerald-500/30 rounded-2xl text-xs md:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
               />
               <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-emerald-400" />
               {isSearching && (
-                <span className="absolute right-3.5 top-3.5 text-[10px] text-emerald-400 animate-pulse">...</span>
+                <span className="absolute right-3.5 top-3.5 text-xs text-emerald-400 animate-pulse">...</span>
               )}
 
               {searchResults.length > 0 && (
@@ -587,9 +593,9 @@ export default function HomePage() {
                     <button
                       key={idx}
                       onClick={() => handleSelectPlace(item)}
-                      className="w-full text-left px-4 py-2.5 hover:bg-emerald-500/10 text-xs text-slate-300 flex items-center gap-2"
+                      className="w-full text-left px-4 py-2.5 hover:bg-emerald-500/10 text-xs md:text-sm text-slate-200 flex items-center gap-2"
                     >
-                      <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <MapPin className="w-4 h-4 text-emerald-400 shrink-0" />
                       <span className="truncate">{item.display_name}</span>
                     </button>
                   ))}
@@ -601,19 +607,19 @@ export default function HomePage() {
             <div className="grid grid-cols-4 gap-2">
               <button
                 onClick={handleGPS}
-                className="py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-bold rounded-xl text-xs border border-emerald-500/40 flex items-center justify-center gap-1 transition"
+                className="py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-bold rounded-xl text-xs md:text-sm border border-emerald-500/40 flex items-center justify-center gap-1 transition"
               >
                 <MapPin className="w-3.5 h-3.5" /> GPS
               </button>
               <button
                 onClick={() => setShowCoordsPanel(!showCoordsPanel)}
-                className="py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 font-semibold rounded-xl text-xs border border-white/10 flex items-center justify-center gap-1"
+                className="py-2.5 bg-white/5 hover:bg-white/10 text-slate-200 font-semibold rounded-xl text-xs md:text-sm border border-white/10 flex items-center justify-center gap-1"
               >
                 <Navigation className="w-3.5 h-3.5" /> Coordenadas
               </button>
               <button
                 onClick={() => setHasShade(!hasShade)}
-                className={`py-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1 ${
+                className={`py-2.5 rounded-xl text-xs md:text-sm font-bold border transition flex items-center justify-center gap-1 ${
                   hasShade ? 'bg-teal-600/30 border-teal-500 text-teal-300' : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                 }`}
               >
@@ -622,7 +628,7 @@ export default function HomePage() {
               </button>
               <button
                 onClick={() => setMapMode(mapMode === 'globe' ? 'satellite' : 'globe')}
-                className="py-2.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-bold rounded-xl text-xs border border-blue-500/40 flex items-center justify-center gap-1"
+                className="py-2.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 font-bold rounded-xl text-xs md:text-sm border border-blue-500/40 flex items-center justify-center gap-1"
               >
                 {mapMode === 'globe' ? <MapIcon className="w-3.5 h-3.5" /> : <Globe2 className="w-3.5 h-3.5" />}
                 {mapMode === 'globe' ? 'Satélite 2D' : 'Globo 3D'}
@@ -631,12 +637,12 @@ export default function HomePage() {
 
             <button
               onClick={() => setShowFinanceModal(true)}
-              className="w-full py-2.5 bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-white font-bold rounded-xl text-xs border border-amber-500/30 flex items-center justify-center gap-2 shadow-lg"
+              className="w-full py-2.5 bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-white font-bold rounded-xl text-xs md:text-sm border border-amber-500/30 flex items-center justify-center gap-2 shadow-lg"
             >
               <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora ROI
             </button>
 
-            {/* Panel de Coordenadas Manuales con Placeholders de Ejemplo */}
+            {/* Coordenadas con ejemplos en placeholder */}
             {showCoordsPanel && (
               <form onSubmit={handleManualCoordsSubmit} className="p-3 bg-[#0D1512] rounded-2xl border border-white/10 space-y-2">
                 <div className="flex gap-2">
@@ -646,7 +652,7 @@ export default function HomePage() {
                     placeholder="Latitud (Ej. 4.5714 o -31.42)"
                     value={manualLat}
                     onChange={(e) => setManualLat(e.target.value)}
-                    className="w-1/2 px-2.5 py-1.5 bg-black/60 border border-white/10 rounded-lg text-xs text-white"
+                    className="w-1/2 px-2.5 py-1.5 bg-black/60 border border-white/10 rounded-lg text-xs md:text-sm text-white"
                   />
                   <input
                     type="number"
@@ -654,9 +660,9 @@ export default function HomePage() {
                     placeholder="Longitud (Ej. -74.29 o -61.49)"
                     value={manualLon}
                     onChange={(e) => setManualLon(e.target.value)}
-                    className="w-1/2 px-2.5 py-1.5 bg-black/60 border border-white/10 rounded-lg text-xs text-white"
+                    className="w-1/2 px-2.5 py-1.5 bg-black/60 border border-white/10 rounded-lg text-xs md:text-sm text-white"
                   />
-                  <button type="submit" className="px-3 py-1.5 bg-emerald-500 text-black font-bold rounded-lg text-xs">
+                  <button type="submit" className="px-3 py-1.5 bg-emerald-500 text-black font-bold rounded-lg text-xs md:text-sm">
                     Ir
                   </button>
                 </div>
@@ -664,16 +670,16 @@ export default function HomePage() {
             )}
 
             {/* Selectores de Raza y Producción */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 text-xs md:text-sm">
               <div>
-                <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                <label className="text-xs text-slate-300 font-semibold block mb-1">
                   {livestockMode === 'dairy' ? 'Raza lechera' : 'Biotipo cárnico'}
                 </label>
                 {livestockMode === 'dairy' ? (
                   <select
                     value={dairyBreed}
                     onChange={(e) => setDairyBreed(e.target.value as DairyBreedType)}
-                    className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium"
                   >
                     <option value="holstein">Holstein / Frisón (Umbral 22-25)</option>
                     <option value="jersey">Jersey (Umbral 32)</option>
@@ -684,7 +690,7 @@ export default function HomePage() {
                   <select
                     value={beefBreed}
                     onChange={(e) => setBeefBreed(e.target.value as BeefBreedType)}
-                    className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium"
                   >
                     <option value="angus">Británicas (Angus - Umbral 77)</option>
                     <option value="brangus">Sintéticas (Brangus - Umbral 80)</option>
@@ -694,21 +700,21 @@ export default function HomePage() {
               </div>
 
               <div>
-                <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                <label className="text-xs text-slate-300 font-semibold block mb-1">
                   {livestockMode === 'dairy' ? 'Producción diaria esperada' : 'Manejo nutricional'}
                 </label>
                 {livestockMode === 'dairy' ? (
                   <select
                     value={yieldLevel}
                     onChange={(e) => setYieldLevel(e.target.value as YieldLevel)}
-                    className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium"
                   >
                     <option value="high">Alta producción (&gt; 35 L)</option>
                     <option value="medium">Producción media (20-30 L)</option>
                     <option value="low">Baja producción (&lt; 15 L)</option>
                   </select>
                 ) : (
-                  <select className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                  <select className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium">
                     <option>Pastoreo intensivo</option>
                     <option>Confinamiento (Feedlot)</option>
                     <option>Levante y cría</option>
@@ -717,22 +723,51 @@ export default function HomePage() {
               </div>
             </div>
 
+            {/* Selector de Escenarios Climáticos IPCC */}
+            <div className="text-xs md:text-sm">
+              <label className="text-xs text-slate-300 font-semibold block mb-1">
+                Escenario climático (IPCC)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setScenario('ssp245')}
+                  className={`py-2 px-2.5 rounded-xl text-xs md:text-sm font-bold border transition ${
+                    scenario === 'ssp245'
+                      ? 'bg-blue-600/30 border-blue-400 text-blue-300'
+                      : 'bg-[#0D1512] border-white/10 text-slate-400'
+                  }`}
+                >
+                  SSP2-4.5 (Moderado)
+                </button>
+                <button
+                  onClick={() => setScenario('ssp585')}
+                  className={`py-2 px-2.5 rounded-xl text-xs md:text-sm font-bold border transition ${
+                    scenario === 'ssp585'
+                      ? 'bg-red-600/30 border-red-400 text-red-300'
+                      : 'bg-[#0D1512] border-white/10 text-slate-400'
+                  }`}
+                >
+                  SSP5-8.5 (Extremo)
+                </button>
+              </div>
+            </div>
+
             {/* Gran Tarjeta de Índice */}
             <div className="p-5 rounded-3xl border border-emerald-500/30 bg-[#0C1511] shadow-xl flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest block">
+                <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest block">
                   {livestockMode === 'dairy' ? 'Índice DHLI' : 'Índice HLI'}
                 </span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-5xl font-black font-mono text-white" style={{ color: result.color }}>
                     {result.indexVal}
                   </span>
-                  <span className="text-xs text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
+                  <span className="text-xs md:text-sm text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
                 </div>
               </div>
 
               <div
-                className="px-3 py-1.5 rounded-full text-xs font-bold border"
+                className="px-3.5 py-1.5 rounded-full text-xs md:text-sm font-bold border"
                 style={{
                   backgroundColor: `${result.color}20`,
                   borderColor: `${result.color}60`,
@@ -744,29 +779,29 @@ export default function HomePage() {
             </div>
 
             {/* Cuadrícula de Clima de 2x2 */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-2 gap-2 text-xs md:text-sm">
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-[10px] text-slate-400 block">Temperatura</span>
+                <span className="text-xs text-slate-400 block">Temperatura</span>
                 <span className="text-lg font-bold font-mono text-white">{temp} °C</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-[10px] text-slate-400 block">Humedad</span>
+                <span className="text-xs text-slate-400 block">Humedad</span>
                 <span className="text-lg font-bold font-mono text-white">{rh} %</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-[10px] text-slate-400 block">Viento</span>
+                <span className="text-xs text-slate-400 block">Viento</span>
                 <span className="text-lg font-bold font-mono text-white">{ws} m/s</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-[10px] text-slate-400 block">Radiación</span>
+                <span className="text-xs text-slate-400 block">Radiación</span>
                 <span className="text-lg font-bold font-mono text-white">{hasShade ? `${(sr * 0.2).toFixed(0)} W/m²` : `${sr} W/m²`}</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-[10px] text-slate-400 block">Globo negro (BGT)</span>
+                <span className="text-xs text-slate-400 block">Globo negro (BGT)</span>
                 <span className="text-base font-bold font-mono text-amber-400">{result.bgt} °C</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-[10px] text-slate-400 block">Impacto estimado</span>
+                <span className="text-xs text-slate-400 block">Impacto estimado</span>
                 <span className="text-base font-bold font-mono text-red-400">
                   {livestockMode === 'dairy'
                     ? `-${(result as any).milkLoss} L/vaca/día`
@@ -779,35 +814,37 @@ export default function HomePage() {
 
         </div>
 
-        {/* MÓDULO PREDICTIVO CON AMBOS ESCENARIOS IPCC (SSP2-4.5 vs SSP5-8.5) EN LAS 4 TEMPORALIDADES */}
+        {/* 2. TÍTULO DEL SIMULADOR + GRÁFICO PROYECTADO DESDE EL AÑO EN ADELANTE */}
         <div className="bg-[#0A110D] p-6 rounded-3xl border border-emerald-500/20 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div>
-              <h3 className="font-bold text-sm text-white">Módulo predictivo y análisis multiescala</h3>
-              <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-mono mt-0.5">
+              <h3 className="font-bold text-base md:text-lg text-white">
+                Simulador de la variación de {livestockMode === 'dairy' ? 'DHLI' : 'HLI'}: selecciona el año, mes y día
+              </h3>
+              <div className="flex items-center gap-1.5 text-xs md:text-sm text-emerald-400 font-mono mt-0.5">
                 <button onClick={() => setDrillLevel('year')} className={drillLevel === 'year' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Años
                 </button>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+                <ChevronRight className="w-4 h-4 text-slate-600" />
                 <button onClick={() => setDrillLevel('month')} className={drillLevel === 'month' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Meses ({selectedYear})
                 </button>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+                <ChevronRight className="w-4 h-4 text-slate-600" />
                 <button onClick={() => setDrillLevel('day')} className={drillLevel === 'day' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Días ({mesesNombres[selectedMonth]})
                 </button>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+                <ChevronRight className="w-4 h-4 text-slate-600" />
                 <button onClick={() => setDrillLevel('hour')} className={drillLevel === 'hour' ? 'font-bold text-white underline' : 'hover:text-white'}>
                   Horas (Día {selectedDay})
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs md:text-sm">
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-black/60 border border-white/10 rounded-lg px-2 py-1 text-white font-mono"
+                className="bg-black/60 border border-white/10 rounded-lg px-2.5 py-1 text-white font-mono"
               >
                 {Array.from({ length: 121 }, (_, i) => 1980 + i).map((yr) => (
                   <option key={yr} value={yr}>{yr}</option>
@@ -817,7 +854,7 @@ export default function HomePage() {
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="bg-black/60 border border-white/10 rounded-lg px-2 py-1 text-white font-mono"
+                className="bg-black/60 border border-white/10 rounded-lg px-2.5 py-1 text-white font-mono"
               >
                 {mesesNombres.map((m, idx) => (
                   <option key={idx} value={idx}>{m.slice(0, 3)}</option>
@@ -827,7 +864,7 @@ export default function HomePage() {
               <select
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(Number(e.target.value))}
-                className="bg-black/60 border border-white/10 rounded-lg px-2 py-1 text-white font-mono"
+                className="bg-black/60 border border-white/10 rounded-lg px-2.5 py-1 text-white font-mono"
               >
                 {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                   <option key={d} value={d}>{d}</option>
@@ -841,7 +878,7 @@ export default function HomePage() {
                     else if (drillLevel === 'day') setDrillLevel('month');
                     else if (drillLevel === 'month') setDrillLevel('year');
                   }}
-                  className="px-3 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 rounded-lg text-xs font-bold border border-emerald-500/40"
+                  className="px-3 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 rounded-lg text-xs md:text-sm font-bold border border-emerald-500/40"
                 >
                   ← Nivel anterior
                 </button>
@@ -856,12 +893,12 @@ export default function HomePage() {
                 <XAxis 
                   dataKey="label" 
                   stroke="#4ADE80" 
-                  fontSize={11} 
-                  interval={drillLevel === 'year' ? 9 : 0} 
+                  fontSize={12} 
+                  interval={drillLevel === 'year' ? Math.max(1, Math.floor(getChartData().length / 10)) : 0} 
                 />
-                <YAxis domain={[0, livestockMode === 'dairy' ? 70 : 120]} stroke="#4ADE80" fontSize={11} />
+                <YAxis domain={[0, livestockMode === 'dairy' ? 70 : 120]} stroke="#4ADE80" fontSize={12} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#09110D', borderColor: '#22C55E', borderRadius: '12px', fontSize: '12px', color: '#FFFFFF' }}
+                  contentStyle={{ backgroundColor: '#09110D', borderColor: '#22C55E', borderRadius: '12px', fontSize: '13px', color: '#FFFFFF' }}
                   formatter={(value: any, name: any) => [`${value} (${livestockMode === 'dairy' ? 'DHLI' : 'HLI'})`, name]}
                 />
                 <ReferenceLine
@@ -869,10 +906,9 @@ export default function HomePage() {
                   stroke="#EF4444"
                   strokeDasharray="4 4"
                   strokeWidth={2}
-                  label={{ value: `Umbral crítico · ${thresholdLineValue}`, fill: '#EF4444', fontSize: 10, position: 'right' }}
+                  label={{ value: `Umbral crítico · ${thresholdLineValue}`, fill: '#EF4444', fontSize: 11, position: 'right' }}
                 />
 
-                {/* AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES */}
                 <Line
                   type="monotone"
                   dataKey="ssp245"
@@ -893,13 +929,13 @@ export default function HomePage() {
                   activeDot={{ r: 6, stroke: '#FFFFFF', strokeWidth: 2, fill: '#EF4444' }}
                 />
 
-                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* MAPA CIENTÍFICO SINCRONIZADO Y SECTORIZADO EXCLUSIVAMENTE SOBRE LA TIERRA */}
+        {/* 3. MAPA DE CALOR SINCRONIZADO CON CONTROLES COMPLETOS */}
         <DepartmentHeatMap
           lat={lat}
           lon={lon}
@@ -962,8 +998,8 @@ export default function HomePage() {
             </div>
 
             {!isAuthenticated ? (
-              <form onSubmit={handleVerifyPin} className="space-y-3 text-xs">
-                <p className="text-slate-400">Ingresa la clave de administrador para gestionar noticias:</p>
+              <form onSubmit={handleVerifyPin} className="space-y-3 text-xs md:text-sm">
+                <p className="text-slate-300">Ingresa la clave de administrador para gestionar noticias:</p>
                 <input
                   type="password"
                   placeholder="Clave de seguridad"
@@ -971,14 +1007,14 @@ export default function HomePage() {
                   onChange={(e) => setAdminPin(e.target.value)}
                   className="w-full bg-black/60 border border-emerald-500/40 rounded-xl px-3 py-2 text-center text-base tracking-widest text-white"
                 />
-                {pinError && <p className="text-red-400 text-[11px] font-semibold">Clave incorrecta.</p>}
+                {pinError && <p className="text-red-400 text-xs font-semibold">Clave incorrecta.</p>}
                 <button type="submit" className="w-full py-2 bg-emerald-500 text-slate-950 font-bold rounded-xl shadow-lg">
                   Acceder
                 </button>
               </form>
             ) : (
               <div className="space-y-4">
-                <form onSubmit={handleAddNewsItem} className="space-y-2.5 text-xs">
+                <form onSubmit={handleAddNewsItem} className="space-y-2.5 text-xs md:text-sm">
                   <div>
                     <label className="text-slate-300 font-semibold block mb-0.5">Título del anuncio:</label>
                     <input
@@ -1019,7 +1055,7 @@ export default function HomePage() {
                             reader.readAsDataURL(file);
                           }
                         }}
-                        className="w-full text-slate-400 text-[11px] file:mr-1 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-emerald-500 file:text-black font-semibold"
+                        className="w-full text-slate-300 text-xs file:mr-1 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-emerald-500 file:text-black font-semibold"
                       />
                     </div>
                   </div>
@@ -1041,7 +1077,7 @@ export default function HomePage() {
                 </form>
 
                 <div className="pt-2 border-t border-white/10 max-h-36 overflow-y-auto space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-400 block">Noticias actuales:</span>
+                  <span className="text-xs font-bold text-slate-300 block">Noticias actuales:</span>
                   {newsList.map((item) => (
                     <div key={item.id} className="p-2 bg-black/40 rounded-lg border border-white/5 flex justify-between items-center gap-2">
                       <span className="font-semibold text-slate-200 text-xs truncate">{item.title}</span>
@@ -1062,13 +1098,13 @@ export default function HomePage() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl max-w-xl w-full p-6 space-y-4 border border-emerald-500/30 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
-              <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
+              <h3 className="font-bold text-base text-white flex items-center gap-1.5">
                 <BookOpen className="w-4 h-4 text-emerald-400" /> Manual de usuario e interpretación
               </h3>
               <button onClick={() => setShowManualModal(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+            <div className="space-y-3 text-xs md:text-sm text-slate-200 leading-relaxed">
               <p><strong>1. Búsqueda y geolocalización:</strong> Puedes escribir el municipio en la barra de búsqueda superior, activar tu sensor GPS o ingresar coordenadas manuales con los ejemplos suministrados.</p>
               <p><strong>2. Interpretación de los índices:</strong></p>
               <ul className="list-disc pl-5 space-y-1">
@@ -1082,9 +1118,9 @@ export default function HomePage() {
               <a
                 href="/manual-estres-termico.pdf"
                 download="Manual_Usuario_Estres_Termico.pdf"
-                className="px-4 py-2 bg-emerald-500 text-black font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-lg"
+                className="px-4 py-2 bg-emerald-500 text-black font-bold rounded-xl text-xs md:text-sm flex items-center gap-1.5 shadow-lg"
               >
-                <Download className="w-3.5 h-3.5" /> Descargar manual en PDF
+                <Download className="w-4 h-4" /> Descargar manual en PDF
               </a>
             </div>
           </div>
@@ -1096,23 +1132,23 @@ export default function HomePage() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl max-w-xl w-full p-6 space-y-4 border border-amber-500/30 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
-              <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
+              <h3 className="font-bold text-base text-white flex items-center gap-1.5">
                 <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y retorno (ROI)
               </h3>
               <button onClick={() => setShowFinanceModal(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 text-xs md:text-sm">
               <div>
-                <label className="text-slate-400 block mb-0.5">Animales en lote:</label>
+                <label className="text-slate-300 block mb-0.5">Animales en lote:</label>
                 <input type="number" min="1" value={animalCount} onChange={(e) => setAnimalCount(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
               <div>
-                <label className="text-slate-400 block mb-0.5">Precio unitario ($):</label>
+                <label className="text-slate-300 block mb-0.5">Precio unitario ($):</label>
                 <input type="number" min="0" value={unitPrice} onChange={(e) => setUnitPrice(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
               <div>
-                <label className="text-slate-400 block mb-0.5">Moneda:</label>
+                <label className="text-slate-300 block mb-0.5">Moneda:</label>
                 <select value={currencySymbol} onChange={(e) => setCurrencySymbol(e.target.value)} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-semibold">
                   <option value="COP ($)">COP ($)</option>
                   <option value="USD ($)">USD ($)</option>
@@ -1122,23 +1158,23 @@ export default function HomePage() {
                 </select>
               </div>
               <div>
-                <label className="text-slate-400 block mb-0.5">Inversión en sombra:</label>
+                <label className="text-slate-300 block mb-0.5">Inversión en sombra:</label>
                 <input type="number" min="0" value={mitigationCost} onChange={(e) => setMitigationCost(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 pt-2 text-center">
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-[10px] text-slate-400 block">Pérdida diaria</span>
-                <span className="text-base font-bold text-amber-400 font-mono">${dailyMoneyLost.toLocaleString()}</span>
+                <span className="text-xs text-slate-400 block">Pérdida diaria</span>
+                <span className="text-base md:text-lg font-bold text-amber-400 font-mono">${dailyMoneyLost.toLocaleString()}</span>
               </div>
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-[10px] text-slate-400 block">Pérdida mensual</span>
-                <span className="text-base font-bold text-red-400 font-mono">${monthlyMoneyLost.toLocaleString()}</span>
+                <span className="text-xs text-slate-400 block">Pérdida mensual</span>
+                <span className="text-base md:text-lg font-bold text-red-400 font-mono">${monthlyMoneyLost.toLocaleString()}</span>
               </div>
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-[10px] text-slate-400 block">Retorno (ROI)</span>
-                <span className="text-base font-bold text-emerald-400 font-mono">{roiMonths} meses</span>
+                <span className="text-xs text-slate-400 block">Retorno (ROI)</span>
+                <span className="text-base md:text-lg font-bold text-emerald-400 font-mono">{roiMonths} meses</span>
               </div>
             </div>
           </div>
@@ -1146,34 +1182,34 @@ export default function HomePage() {
       )}
 
       {/* FOOTER OFICIAL CON ENLACES ORCID */}
-      <footer className="border-t border-white/10 mt-12 pt-6 pb-12 bg-black text-slate-400 text-xs">
+      <footer className="border-t border-white/10 mt-12 pt-6 pb-12 bg-black text-slate-300 text-xs md:text-sm">
         <div className="max-w-7xl mx-auto px-4 md:px-8 space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-3">
             <div>
-              <span className="text-sm font-bold text-white block">Monitor global de estrés térmico bovino</span>
-              <span className="text-[11px] text-slate-500">Modelación bioclimática zootécnica de precisión</span>
+              <span className="text-sm md:text-base font-bold text-white block">Monitor global de estrés térmico bovino</span>
+              <span className="text-xs text-slate-400">Modelación bioclimática zootécnica de precisión</span>
             </div>
           </div>
 
           <div className="pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-3">
             <a href="https://orcid.org/0000-0001-7064-6753" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs">William Armando Tapie Canacuan</div>
-                <div className="text-[10px] text-slate-500">ORCID: 0000-0001-7064-6753</div>
+                <div className="font-semibold text-slate-200 text-xs md:text-sm">William Armando Tapie Canacuan</div>
+                <div className="text-xs text-slate-400">ORCID: 0000-0001-7064-6753</div>
               </div>
             </a>
 
             <a href="https://orcid.org/0001-6651-3819" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs">Carlos Eduardo Giraldo Sanchez</div>
-                <div className="text-[10px] text-slate-500">ORCID: 0001-6651-3819</div>
+                <div className="font-semibold text-slate-200 text-xs md:text-sm">Carlos Eduardo Giraldo Sanchez</div>
+                <div className="text-xs text-slate-400">ORCID: 0001-6651-3819</div>
               </div>
             </a>
 
             <a href="https://orcid.org/0009-0002-0122-8667" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs">Juan Fernando Manrique Hincapie</div>
-                <div className="text-[10px] text-slate-500">ORCID: 0009-0002-0122-8667</div>
+                <div className="font-semibold text-slate-200 text-xs md:text-sm">Juan Fernando Manrique Hincapie</div>
+                <div className="text-xs text-slate-400">ORCID: 0009-0002-0122-8667</div>
               </div>
             </a>
           </div>

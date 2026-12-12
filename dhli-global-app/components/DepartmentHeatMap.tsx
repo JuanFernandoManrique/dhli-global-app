@@ -1,8 +1,8 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, GeoJSON, Marker, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, GeoJSON, Marker } from 'react-leaflet';
 import L from 'leaflet';
-import { Globe, MapPin, Play, Pause, Compass } from 'lucide-react';
+import { Globe, MapPin, Play, Pause, Clock, ArrowRight } from 'lucide-react';
 import { LivestockMode } from '../lib/dhli-calculator';
 
 interface DepartmentHeatMapProps {
@@ -17,7 +17,6 @@ interface DepartmentHeatMapProps {
   onTimeChange: (y: number, m: number, d: number, h: number) => void;
 }
 
-// Función auxiliar para obtener el centro geográfico real de cada país
 function getFeatureCentroid(feature: any): [number, number] {
   try {
     let coords = feature.geometry.coordinates;
@@ -53,14 +52,25 @@ export default function DepartmentHeatMap({
   const [loadingGeo, setLoadingGeo] = useState(true);
 
   // Escala para el reproductor animado (Hora, Día, Mes, Año)
-  const [mapScale, setMapScale] = useState<'hour' | 'day' | 'month' | 'year'>('month');
+  const [mapScale, setMapScale] = useState<'hour' | 'day' | 'month' | 'year'>('year');
   const [isPlaying, setIsPlaying] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Pin indicador para el predio
+  // INTERVALOS PERSONALIZADOS (DESDE -> HASTA)
+  const [startYear, setStartYear] = useState(2024);
+  const [endYear, setEndYear] = useState(2032);
+
+  const [startMonth, setStartMonth] = useState(0);
+  const [endMonth, setEndMonth] = useState(11);
+
+  const [startDay, setStartDay] = useState(1);
+  const [endDay, setEndDay] = useState(30);
+
+  const [startHour, setStartHour] = useState(6);
+  const [endHour, setEndHour] = useState(18);
+
   const [customPin, setCustomPin] = useState<any>(null);
 
-  // Tooltip interactivo al pasar el cursor sobre cualquier país
   const [hoverData, setHoverData] = useState<{
     name: string;
     indexVal: number;
@@ -71,7 +81,6 @@ export default function DepartmentHeatMap({
     y: number;
   } | null>(null);
 
-  // Cargar las fronteras oficiales reales del mundo (Natural Earth GeoJSON)
   useEffect(() => {
     setMounted(true);
 
@@ -109,22 +118,34 @@ export default function DepartmentHeatMap({
     }
   }, [livestockMode]);
 
-  // Reproductor de simulación (Timelapse interactivo)
+  // REPRODUCTOR DE SIMULACIÓN DENTRO DEL INTERVALO DEFINIDO (DESDE -> HASTA)
   useEffect(() => {
     if (isPlaying) {
       timerRef.current = setInterval(() => {
-        if (mapScale === 'hour') {
-          const nextH = (selectedHour + 1) % 24;
-          onTimeChange(selectedYear, selectedMonth, selectedDay, nextH);
-        } else if (mapScale === 'day') {
-          const nextD = selectedDay >= 30 ? 1 : selectedDay + 1;
-          onTimeChange(selectedYear, selectedMonth, nextD, selectedHour);
-        } else if (mapScale === 'month') {
-          const nextM = (selectedMonth + 1) % 12;
-          onTimeChange(selectedYear, nextM, selectedDay, selectedHour);
-        } else if (mapScale === 'year') {
-          const nextY = selectedYear >= 2060 ? 1980 : selectedYear + 2;
+        if (mapScale === 'year') {
+          const min = Math.min(startYear, endYear);
+          const max = Math.max(startYear, endYear);
+          let nextY = selectedYear + 1;
+          if (nextY > max || nextY < min) nextY = min;
           onTimeChange(nextY, selectedMonth, selectedDay, selectedHour);
+        } else if (mapScale === 'month') {
+          const min = Math.min(startMonth, endMonth);
+          const max = Math.max(startMonth, endMonth);
+          let nextM = selectedMonth + 1;
+          if (nextM > max || nextM < min) nextM = min;
+          onTimeChange(selectedYear, nextM, selectedDay, selectedHour);
+        } else if (mapScale === 'day') {
+          const min = Math.min(startDay, endDay);
+          const max = Math.max(startDay, endDay);
+          let nextD = selectedDay + 1;
+          if (nextD > max || nextD < min) nextD = min;
+          onTimeChange(selectedYear, selectedMonth, nextD, selectedHour);
+        } else if (mapScale === 'hour') {
+          const min = Math.min(startHour, endHour);
+          const max = Math.max(startHour, endHour);
+          let nextH = selectedHour + 1;
+          if (nextH > max || nextH < min) nextH = min;
+          onTimeChange(selectedYear, selectedMonth, selectedDay, nextH);
         }
       }, 750);
     } else if (timerRef.current) {
@@ -133,16 +154,30 @@ export default function DepartmentHeatMap({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isPlaying, mapScale, selectedYear, selectedMonth, selectedDay, selectedHour, onTimeChange]);
+  }, [
+    isPlaying,
+    mapScale,
+    selectedYear,
+    selectedMonth,
+    selectedDay,
+    selectedHour,
+    startYear,
+    endYear,
+    startMonth,
+    endMonth,
+    startDay,
+    endDay,
+    startHour,
+    endHour,
+    onTimeChange,
+  ]);
 
   if (!mounted) return <div className="h-96 w-full bg-[#0A110D] rounded-3xl animate-pulse" />;
 
-  // Factores astronómicos y bioclimáticos reales
   const solarDeclination = -23.44 * Math.cos(((selectedMonth + 0.5) / 12) * 2 * Math.PI);
   const solarNoonLon = (12 - selectedHour) * 15;
   const warmingDelta = Math.max(0, (selectedYear - 2024) * 0.12);
 
-  // Cálculo individual para cada país según su posición geográfica real
   const calculateCountryStress = (countryLat: number, countryLon: number) => {
     const effectiveLat = countryLat - solarDeclination;
     const latFactor = Math.cos((effectiveLat * Math.PI) / 180);
@@ -154,7 +189,7 @@ export default function DepartmentHeatMap({
     let indexVal = 0;
     if (livestockMode === 'dairy') {
       indexVal = (latFactor * 38 - 8) + (diurnal * 22) + warmingDelta;
-      if (countryLat > 60 || countryLat < -55) indexVal -= 25; // Polos
+      if (countryLat > 60 || countryLat < -55) indexVal -= 25;
       indexVal = Math.max(0, Math.min(100, Math.round(indexVal)));
     } else {
       indexVal = (latFactor * 52 + 35) + (diurnal * 26) + warmingDelta;
@@ -170,10 +205,10 @@ export default function DepartmentHeatMap({
 
   const getStressColor = (val: number) => {
     if (livestockMode === 'dairy') {
-      if (val < 25) return '#10B981'; // Confort
-      if (val < 50) return '#FBBF24'; // Leve
-      if (val < 75) return '#F97316'; // Alto
-      return '#EF4444'; // Crítico
+      if (val < 25) return '#10B981';
+      if (val < 50) return '#FBBF24';
+      if (val < 75) return '#F97316';
+      return '#EF4444';
     } else {
       if (val < 70) return '#10B981';
       if (val < 77) return '#FBBF24';
@@ -196,7 +231,6 @@ export default function DepartmentHeatMap({
     }
   };
 
-  // Estilo individual sobre la forma real de cada país
   const styleCountryFeature = (feature: any) => {
     const [cLat, cLon] = getFeatureCentroid(feature);
     const { indexVal } = calculateCountryStress(cLat, cLon);
@@ -248,55 +282,189 @@ export default function DepartmentHeatMap({
     });
   };
 
-  const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
   return (
-    <div className="bg-[#0A110D] rounded-3xl border border-emerald-500/20 p-5 space-y-4 shadow-2xl relative">
+    <div className="bg-[#0A110D] rounded-3xl border border-emerald-500/20 p-5 md:p-6 space-y-4 shadow-2xl relative">
       
-      {/* Cabecera de controles sincronizados */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-3">
-        <div>
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Globe className="w-4 h-4 text-emerald-400" />
+      {/* Cabecera con controles, contador y selector de intervalos */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+        
+        {/* Título Principal */}
+        <div className="space-y-1">
+          <h3 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
+            <Globe className="w-5 h-5 text-emerald-400" />
             Distribución global de estrés térmico ({livestockMode === 'dairy' ? 'DHLI' : 'HLI'})
           </h3>
-          <p className="text-[11px] text-emerald-400/80 font-mono">
-            Sincronizado: {selectedDay} {meses[selectedMonth]} {selectedYear} &bull; {selectedHour < 10 ? `0${selectedHour}` : selectedHour}:00 UTC
-            {loadingGeo && <span className="ml-2 text-amber-400 animate-pulse">(Cargando fronteras...)</span>}
-          </p>
         </div>
 
-        {/* Reproductor y Botones de Escala (Hora, Día, Mes, Año) */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* CONTADOR DE TIEMPO DIGITAL DESTACADO */}
+        <div className="flex items-center gap-2 bg-black/80 px-4 py-2 rounded-2xl border border-emerald-500/40 shadow-inner">
+          <Clock className="w-4 h-4 text-emerald-400 animate-pulse" />
+          <div className="font-mono text-sm md:text-base font-black text-emerald-300">
+            {selectedDay} {meses[selectedMonth]} {selectedYear} &bull; {selectedHour < 10 ? `0${selectedHour}` : selectedHour}:00 UTC
+          </div>
+        </div>
+
+        {/* Reproductor y Controles */}
+        <div className="flex flex-wrap items-center gap-2.5">
           
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-lg ${
-              isPlaying ? 'bg-amber-500 text-black' : 'bg-emerald-500 text-black hover:bg-emerald-400'
+            className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition shadow-lg ${
+              isPlaying ? 'bg-amber-500 text-black shadow-amber-500/20' : 'bg-emerald-500 text-black hover:bg-emerald-400 shadow-emerald-500/20'
             }`}
           >
-            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             {isPlaying ? 'Pausar' : 'Reproducir simulación'}
           </button>
 
-          <div className="flex bg-black/60 p-1 rounded-xl border border-white/10 text-[11px]">
+          {/* Selector de qué temporalidad animar */}
+          <div className="flex bg-black/60 p-1 rounded-xl border border-white/10 text-xs font-semibold">
             {(['hour', 'day', 'month', 'year'] as const).map((sc) => (
               <button
                 key={sc}
                 onClick={() => setMapScale(sc)}
-                className={`px-2.5 py-0.5 rounded-lg font-bold capitalize transition ${
-                  mapScale === sc ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-slate-400'
+                className={`px-3 py-1 rounded-lg capitalize transition ${
+                  mapScale === sc ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 {sc === 'hour' ? 'Hora' : sc === 'day' ? 'Día' : sc === 'month' ? 'Mes' : 'Año'}
               </button>
             ))}
           </div>
+
         </div>
+
       </div>
 
-      {/* Visor con Fronteras Reales (Sin cuadros recortados y sin calor en el océano) */}
-      <div className="relative h-96 w-full rounded-2xl overflow-hidden border border-emerald-500/20 bg-slate-950">
+      {/* SECCIÓN DE INTERVALO DE REPRODUCCIÓN (DESDE -> HASTA) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-black/60 p-3 rounded-2xl border border-white/5 text-xs">
+        
+        <div className="flex items-center gap-2">
+          <span className="text-slate-300 font-bold">Intervalo de reproducción ({mapScale.toUpperCase()}):</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 font-mono">
+          
+          {mapScale === 'year' && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">Desde:</span>
+              <select
+                value={startYear}
+                onChange={(e) => setStartYear(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {Array.from({ length: 121 }, (_, i) => 1980 + i).map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+
+              <span className="text-slate-400">Hasta:</span>
+              <select
+                value={endYear}
+                onChange={(e) => setEndYear(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {Array.from({ length: 121 }, (_, i) => 1980 + i).map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {mapScale === 'month' && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">Desde:</span>
+              <select
+                value={startMonth}
+                onChange={(e) => setStartMonth(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {meses.map((m, idx) => (
+                  <option key={idx} value={idx}>{m.slice(0, 3)}</option>
+                ))}
+              </select>
+
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+
+              <span className="text-slate-400">Hasta:</span>
+              <select
+                value={endMonth}
+                onChange={(e) => setEndMonth(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {meses.map((m, idx) => (
+                  <option key={idx} value={idx}>{m.slice(0, 3)}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {mapScale === 'day' && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">Desde:</span>
+              <select
+                value={startDay}
+                onChange={(e) => setStartDay(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                  <option key={d} value={d}>Día {d}</option>
+                ))}
+              </select>
+
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+
+              <span className="text-slate-400">Hasta:</span>
+              <select
+                value={endDay}
+                onChange={(e) => setEndDay(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                  <option key={d} value={d}>Día {d}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {mapScale === 'hour' && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">Desde:</span>
+              <select
+                value={startHour}
+                onChange={(e) => setStartHour(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {Array.from({ length: 24 }, (_, i) => (
+                  <option key={i} value={i}>{i < 10 ? `0${i}` : i}:00</option>
+                ))}
+              </select>
+
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+
+              <span className="text-slate-400">Hasta:</span>
+              <select
+                value={endHour}
+                onChange={(e) => setEndHour(Number(e.target.value))}
+                className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-white text-xs font-bold"
+              >
+                {Array.from({ length: 24 }, (_, i) => (
+                  <option key={i} value={i}>{i < 10 ? `0${i}` : i}:00</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+        </div>
+
+      </div>
+
+      {/* Visor Satelital con Fronteras Reales */}
+      <div className="relative h-[420px] w-full rounded-2xl overflow-hidden border border-emerald-500/20 bg-slate-950">
         <MapContainer
           center={[14, 0]}
           zoom={2.2}
@@ -306,13 +474,11 @@ export default function DepartmentHeatMap({
           scrollWheelZoom={true}
           className="w-full h-full z-10"
         >
-          {/* Base satelital limpia */}
           <TileLayer
             attribution="&copy; Esri World Imagery"
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
           />
 
-          {/* CAPA VECTORIAL CON LAS FORMAS GEOGRÁFICAS REALES DE CADA PAÍS */}
           {geoData && (
             <GeoJSON
               key={`${selectedYear}-${selectedMonth}-${selectedDay}-${selectedHour}-${livestockMode}`}
@@ -322,24 +488,22 @@ export default function DepartmentHeatMap({
             />
           )}
 
-          {/* Marcador del predio consultado */}
           {customPin && <Marker position={[lat, lon]} icon={customPin as any} />}
         </MapContainer>
 
-        {/* TOOLTIP DINÁMICO AL PASAR EL CURSOR SOBRE CUALQUIER PAÍS */}
         {hoverData && (
           <div
-            className="fixed z-[9999] bg-[#0C1511] text-white p-3 rounded-2xl border border-emerald-500/40 shadow-2xl text-xs pointer-events-none transform -translate-x-1/2 -translate-y-full space-y-1 backdrop-blur-md"
+            className="fixed z-[9999] bg-[#0C1511] text-white p-3.5 rounded-2xl border border-emerald-500/40 shadow-2xl text-xs md:text-sm pointer-events-none transform -translate-x-1/2 -translate-y-full space-y-1 backdrop-blur-md"
             style={{ left: hoverData.x, top: hoverData.y - 12 }}
           >
-            <div className="font-bold text-emerald-400 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5" /> {hoverData.name}
+            <div className="font-bold text-emerald-400 flex items-center gap-1.5 text-sm">
+              <MapPin className="w-4 h-4" /> {hoverData.name}
             </div>
-            <div className="text-sm font-black font-mono">
+            <div className="text-base font-black font-mono">
               {livestockMode === 'dairy' ? 'DHLI' : 'HLI'}: {hoverData.indexVal} ({hoverData.category})
             </div>
-            <div className="text-[11px] text-slate-400 border-t border-white/10 pt-1">
-              Temp estimada: {hoverData.temp} °C | Humedad: {hoverData.rh}%
+            <div className="text-xs text-slate-300 border-t border-white/10 pt-1">
+              Temperatura aprox: {hoverData.temp} °C | Humedad: {hoverData.rh}%
             </div>
           </div>
         )}
@@ -347,17 +511,17 @@ export default function DepartmentHeatMap({
 
       {/* Escala oficial */}
       <div className="space-y-1.5 pt-1">
-        <div className="flex justify-between items-center text-[10px] font-bold text-slate-300">
+        <div className="flex justify-between items-center text-xs font-bold text-slate-300">
           <span>Escala de estrés térmico global ({livestockMode === 'dairy' ? 'DHLI: 0 - 100' : 'HLI: 0 - 130'})</span>
           <span className="text-emerald-400 font-mono">Pasa el cursor sobre cualquier país para ver su índice</span>
         </div>
         <div
-          className="h-2.5 w-full rounded-full shadow-inner"
+          className="h-3 w-full rounded-full shadow-inner"
           style={{
             background: 'linear-gradient(to right, #10B981, #FBBF24, #F97316, #EF4444)'
           }}
         />
-        <div className="flex justify-between text-[9px] text-slate-400 font-mono">
+        <div className="flex justify-between text-xs text-slate-300 font-mono">
           <span>Confort (&lt;{livestockMode === 'dairy' ? '25' : '70'})</span>
           <span>Leve ({livestockMode === 'dairy' ? '25 - 50' : '70 - 77'})</span>
           <span>Alto ({livestockMode === 'dairy' ? '50 - 75' : '77 - 86'})</span>
