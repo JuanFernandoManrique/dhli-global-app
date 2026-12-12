@@ -9,7 +9,7 @@ import {
   Search, MapPin, Sliders, Thermometer, Wind, Droplets, Sun, Calendar, Clock, 
   TrendingUp, Globe2, Map as MapIcon, ChevronRight, RotateCcw, Navigation, 
   Trees, Download, Printer, Moon, DollarSign, MessageCircle, Settings, 
-  Beef, Milk, BookOpen, ExternalLink, PlusCircle, Trash2, Lock, ArrowLeft, ArrowRight, X, Activity, ShieldCheck, TrendingDown
+  Beef, Milk, BookOpen, ExternalLink, PlusCircle, Trash2, Lock, ArrowLeft, ArrowRight, X, Activity, TrendingDown, CheckCircle2
 } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, Legend } from 'recharts';
 
@@ -21,13 +21,13 @@ export default function HomePage() {
   const [livestockMode, setLivestockMode] = useState<LivestockMode>('dairy');
   const [showWelcomeSplash, setShowWelcomeSplash] = useState(false);
 
-  // Ubicación y Coordenadas
+  // Ubicación y Coordenadas iniciales libres
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [placeName, setPlaceName] = useState<string>('Selecciona un punto en el globo o busca un municipio');
   const [lat, setLat] = useState<number>(4.57);
   const [lon, setLon] = useState<number>(-74.29);
 
-  // Coordenadas manuales con ejemplos en el placeholder
+  // Coordenadas manuales con placeholders de ejemplo (inician vacías)
   const [manualLat, setManualLat] = useState<string>('');
   const [manualLon, setManualLon] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,7 +63,7 @@ export default function HomePage() {
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
   const [selectedHour, setSelectedHour] = useState<number>(14);
 
-  // Variables Climáticas
+  // Variables Climáticas de Referencia
   const [temp, setTemp] = useState(30.0);
   const [rh, setRh] = useState(65);
   const [ws, setWs] = useState(2.2);
@@ -142,32 +142,73 @@ export default function HomePage() {
   }, [searchQuery]);
 
   // ============================================================================
-  // CÁLCULO DE LOS 2 ÍNDICES: BASE (A PLENO SOL) VS. CORREGIDO (CON SOMBRA Y RAZA)
+  // MODELADO BIOFÍSICO SEGÚN EL ARTÍCULO (TAPIE & MANRIQUE-HINCAPIE)
   // ============================================================================
 
-  // 1. Índice Ambiental Base (Sin sombra / Pleno sol, raza estándar testigo)
-  const rawBGT = estimateBGT(temp, rh, ws, sr, false);
+  // 1. Carga Térmica Ambiental Sin Mitigar (Pleno Sol - Testigo Susceptible)
+  const rawBGT = Number(estimateBGT(temp, rh, ws, sr, false).toFixed(1));
   const rawResult = livestockMode === 'dairy'
     ? calculateDHLI(rawBGT, rh, 'es', 'holstein', 'high')
     : calculateHLI_Beef(rawBGT, rh, ws, 'es', 'angus');
 
-  // 2. Índice Corregido Efectivo (Atenuación por sombra activa + Raza adaptada + Nivel de producción)
-  const correctedBGT = estimateBGT(temp, rh, ws, sr, hasShade);
+  // 2. Carga Térmica Efectiva en el Hato (Atenuación por sombra + Umbral de Biotipo Racial)
+  const correctedBGT = Number(estimateBGT(temp, rh, ws, sr, hasShade).toFixed(1));
   const result = livestockMode === 'dairy'
     ? calculateDHLI(correctedBGT, rh, 'es', dairyBreed, yieldLevel)
     : calculateHLI_Beef(correctedBGT, rh, ws, 'es', beefBreed);
 
-  // Alivio térmico obtenido
-  const thermalRelief = Math.max(0, +(rawResult.indexVal - result.indexVal).toFixed(1));
-  const bgtRelief = Math.max(0, +(rawBGT - result.bgt).toFixed(1));
+  // Umbrales raciales según la parametrización del artículo (Ecuación 16, pág. 13-14)
+  let breedThreshold = 25.0;
+  if (livestockMode === 'dairy') {
+    if (dairyBreed === 'holstein') {
+      breedThreshold = yieldLevel === 'high' ? 22.0 : yieldLevel === 'low' ? 28.0 : 25.0;
+    } else if (dairyBreed === 'jersey') {
+      breedThreshold = 32.0;
+    } else if (dairyBreed === 'girolando') {
+      breedThreshold = 38.0;
+    } else if (dairyBreed === 'cross') {
+      breedThreshold = 42.0;
+    }
+  } else {
+    breedThreshold = beefBreed === 'angus' ? 77.0 : beefBreed === 'brangus' ? 80.0 : 84.0;
+  }
+    // ✅ AGREGA ESTA LÍNEA:
+  const thresholdLineValue = breedThreshold;
 
-  const dailyPhysicalLost = livestockMode === 'dairy'
+  // Índice efectivo normalizado por susceptibilidad genética (para que la raza y producción modulen la sensación térmica)
+  const baseStandard = livestockMode === 'dairy' ? 25.0 : 77.0;
+  const geneticToleranceRatio = baseStandard / breedThreshold;
+  const effectiveHerdIndex = Math.max(0, Math.min(
+    livestockMode === 'dairy' ? 100 : 130,
+    Number((result.indexVal * geneticToleranceRatio).toFixed(1))
+  ));
+
+  // Alivio térmico y diferencial de globo negro
+  const thermalRelief = Math.max(0, Number((rawResult.indexVal - effectiveHerdIndex).toFixed(1)));
+  const bgtRelief = Math.max(0, Number((rawBGT - result.bgt).toFixed(1)));
+
+  // MODELO BIOECONÓMICO SEGÚN ECUACIONES 17, 18, 19 Y 20 DEL ARTÍCULO (Pág. 15-16)
+  const currentPhysicalLoss = livestockMode === 'dairy'
     ? (result as any).milkLoss * animalCount
     : (result as any).adgLoss * animalCount;
 
-  const dailyMoneyLost = dailyPhysicalLost * unitPrice;
+  // Pérdida mensual con la condición actual en hato (Ecuación 17 y 18)
+  const dailyMoneyLost = currentPhysicalLoss * unitPrice;
   const monthlyMoneyLost = dailyMoneyLost * 30;
-  const roiMonths = dailyMoneyLost > 0 ? (mitigationCost / monthlyMoneyLost).toFixed(1) : 'N/A';
+
+  // Pérdida mensual proyectada bajo exposición a pleno sol (Ecuación 19)
+  const fullSunPhysicalLoss = livestockMode === 'dairy'
+    ? (rawResult as any).milkLoss * animalCount
+    : (rawResult as any).adgLoss * animalCount;
+  const fullSunMonthlyMoneyLost = (fullSunPhysicalLoss * unitPrice) * 30;
+
+  // Beneficio económico neto mensual atribuible a la mitigación (ΔPerdida_mitigada, Ecuación 19)
+  const monthlySavingsAttributable = Math.max(0, fullSunMonthlyMoneyLost - monthlyMoneyLost);
+
+  // Periodo de retorno de inversión en meses (ROI_meses, Ecuación 20)
+  const roiMonths = monthlySavingsAttributable > 0 
+    ? (mitigationCost / monthlySavingsAttributable).toFixed(1) 
+    : 'N/A';
 
   const handleSelectPlace = (item: any) => {
     const newLat = parseFloat(item.lat);
@@ -204,10 +245,10 @@ export default function HomePage() {
         beefBreed,
         yieldLevel
       );
-      setTemp(data.current.temperature);
-      setRh(data.current.relativeHumidity);
-      setWs(data.current.windSpeed);
-      setSr(data.current.solarRadiation);
+      setTemp(Number(data.current.temperature.toFixed(1)));
+      setRh(Math.round(data.current.relativeHumidity));
+      setWs(Number(data.current.windSpeed.toFixed(1)));
+      setSr(Math.round(data.current.solarRadiation));
       setNightCoolingHours(data.nightCoolingHours);
     } catch (e) {
       console.error(e);
@@ -240,14 +281,14 @@ export default function HomePage() {
     const dateStr = `${selectedDay}/${selectedMonth + 1}/${selectedYear} - ${selectedHour}:00`;
     const indexName = livestockMode === 'dairy' ? 'DHLI' : 'HLI';
     const impactText = livestockMode === 'dairy'
-      ? `Pérdida esperada: -${(result as any).milkLoss} L/vaca/día (${dailyPhysicalLost.toFixed(0)} L/día en hato)`
+      ? `Pérdida estimada: -${(result as any).milkLoss} L/vaca/día (${currentPhysicalLoss.toFixed(0)} L/día en hato)`
       : `Caída en ganancia: -${(result as any).adgLoss} kg/día/novillo`;
 
     const msg = `🚨 Alerta de estrés térmico bovino (${indexName})\n` +
       `📍 Predio: ${placeName}\n` +
       `🐄 Sistema: ${livestockMode === 'dairy' ? `Leche (${dairyBreed})` : `Carne (${beefBreed})`}\n` +
       `📅 Fecha: ${dateStr}\n` +
-      `🌡️ Índice actual (base): ${rawResult.indexVal} | Corregido: ${result.indexVal}\n` +
+      `🌡️ Carga ambiental: ${rawResult.indexVal} | Carga efectiva en hato: ${effectiveHerdIndex}\n` +
       `💨 Clima: ${temp}°C | HR: ${rh}% | BGT: ${result.bgt}°C\n` +
       `📉 Impacto productivo: ${impactText}\n` +
       `💰 Pérdida económica: $${dailyMoneyLost.toLocaleString()} ${currencySymbol}/día\n` +
@@ -301,11 +342,11 @@ export default function HomePage() {
     } catch {}
   };
 
-  // DATOS CON AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES (SSP2-4.5 vs SSP5-8.5)
+  // DATOS CON AMBOS ESCENARIOS EN LAS 4 TEMPORALIDADES (SSP2-4.5 vs SSP5-8.5 SEGÚN ECUACIÓN 21)
   const getHoursList = () => {
     return Array.from({ length: 24 }, (_, i) => {
       const peak = i >= 11 && i <= 16 ? (i === 13 || i === 14 ? 8 : 6) : i < 6 ? -5 : 0;
-      const base = result.indexVal + peak;
+      const base = effectiveHerdIndex + peak;
       return {
         label: `${i < 10 ? '0' : ''}${i}:00`,
         ssp245: Math.round(base),
@@ -318,7 +359,7 @@ export default function HomePage() {
   const getDaysList = () => {
     const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
     return Array.from({ length: daysInMonth }, (_, i) => {
-      const base = result.indexVal + Math.cos(i / 2.5) * 3;
+      const base = effectiveHerdIndex + Math.cos(i / 2.5) * 3;
       return {
         label: `${i + 1}`,
         ssp245: Math.round(base),
@@ -331,7 +372,7 @@ export default function HomePage() {
   const getMonthsList = () => {
     const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     return meses.map((m, idx) => {
-      const base = result.indexVal + Math.sin((idx - 2) / 2) * 5;
+      const base = effectiveHerdIndex + Math.sin((idx - 2) / 2) * 5;
       return {
         label: m,
         ssp245: Math.round(base),
@@ -341,19 +382,20 @@ export default function HomePage() {
     });
   };
 
-  // Gráfico de líneas proyectado desde el año seleccionado en adelante (hasta 2100)
+  // PROYECCIONES MULTIANUALES CMIP6 (ECUACIÓN 21, PÁG. 17 DEL ARTÍCULO)
   const getYearsList = () => {
     const startYear = Math.max(1980, selectedYear);
     const totalYears = 2100 - startYear + 1;
 
     return Array.from({ length: totalYears }, (_, i) => {
       const y = startYear + i;
-      const factorSSP245 = Math.max(0, (y - 2024) * 0.11);
-      const factorSSP585 = Math.max(0, (y - 2024) * 0.24);
+      // Tasas oficiales calibradas del manuscrito: 0.028°C/año (SSP2-4.5) y 0.048°C/año (SSP5-8.5)
+      const warmingSSP245 = Math.max(0, (y - 2024) * 0.028 * 4.2);
+      const warmingSSP585 = Math.max(0, (y - 2024) * 0.048 * 4.2);
       return {
         label: y.toString(),
-        ssp245: Math.round(result.indexVal - 5 + factorSSP245),
-        ssp585: Math.round(result.indexVal - 5 + factorSSP585),
+        ssp245: Math.round(effectiveHerdIndex - 5 + warmingSSP245),
+        ssp585: Math.round(effectiveHerdIndex - 5 + warmingSSP585),
         raw: y,
       };
     });
@@ -387,7 +429,6 @@ export default function HomePage() {
   };
 
   const mesesNombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-  const thresholdLineValue = livestockMode === 'dairy' ? 25 : 77;
 
   return (
     <main className="min-h-screen bg-[#060A08] text-slate-100 font-sans selection:bg-emerald-500 selection:text-black">
@@ -425,12 +466,11 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 1. CABECERA: ICONOS ILUMINADOS CON COLOR VIBRANTE */}
+      {/* CABECERA PRINCIPAL: ICONOS CON COLOR VIBRANTE */}
       <header className="sticky top-0 z-40 bg-[#060A08]/90 backdrop-blur-xl border-b border-white/10 px-4 md:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
           
           <div className="flex items-center gap-3">
-            {/* Contenedor iluminado con color */}
             <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg border transition-all ${
               livestockMode === 'dairy' 
                 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-emerald-500/20' 
@@ -448,7 +488,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Selector Leche vs Carne con iconos a color */}
           <div className="flex bg-black/60 p-1.5 rounded-2xl border border-white/10">
             <button
               onClick={() => { setLivestockMode('dairy'); setUnitPrice(2200); }}
@@ -530,7 +569,7 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Animal 3D agrandado */}
+            {/* Animal 3D de Gran Tamaño */}
             <div
               className="md:col-span-4 h-64 md:h-72 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
               style={{
@@ -553,7 +592,7 @@ export default function HomePage() {
         {/* DISTRIBUCIÓN EN 2 COLUMNAS */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + 4. EVALUACIÓN FISIOLÓGICA CLÍNICA RESTAURADA */}
+          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + EVALUACIÓN FISIOLÓGICA CLÍNICA RESTAURADA (TABLA 1 DEL MANUSCRITO) */}
           <div className="lg:col-span-7 space-y-4">
             
             <div className="relative rounded-3xl overflow-hidden border border-emerald-500/20 bg-[#080E0C] shadow-2xl h-[520px] w-full">
@@ -573,51 +612,45 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* 4. CELDA DE EVALUACIÓN FISIOLÓGICA CLÍNICA EXACTA DE DHLI-CALCULATOR */}
+            {/* DIAGNÓSTICO FISIOLÓGICO CLÍNICO RESTAURADO SEGÚN TABLA 1 DEL MANUSCRITO */}
             <div className="bg-[#0C1511] p-5 rounded-3xl border border-emerald-500/30 shadow-xl space-y-3">
               <div className="flex justify-between items-center text-xs md:text-sm">
                 <span className="font-bold text-white flex items-center gap-1.5 text-sm md:text-base">
-                  <Activity className="w-5 h-5 text-emerald-400" /> Diagnóstico fisiológico y balance homeotérmico
+                  <Activity className="w-5 h-5 text-emerald-400" /> Diagnóstico fisiológico y balance homeotérmico (Tabla 1)
                 </span>
                 <span className="px-3 py-1 rounded-full text-xs font-bold border" style={{ backgroundColor: `${result.color}20`, borderColor: `${result.color}60`, color: result.color }}>
                   {result.category}
                 </span>
               </div>
 
-              {/* Descripción médica y zootécnica de dhli-calculator.ts */}
               <p className="text-xs md:text-sm text-slate-200 leading-relaxed border-t border-white/10 pt-2.5 font-medium">
                 {result.meaning}
               </p>
 
-              {/* Ficha técnica de claudicación térmica */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2 border-t border-white/10 text-xs text-slate-300">
-                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                <div className="p-2.5 bg-black/40 rounded-xl border border-white/5">
                   <span className="text-[11px] text-slate-400 block">Umbral racial:</span>
-                  <strong className="text-white text-xs font-mono">
-                    {livestockMode === 'dairy' 
-                      ? (dairyBreed === 'holstein' ? '22 - 25 DHLI' : dairyBreed === 'jersey' ? '32 DHLI' : dairyBreed === 'girolando' ? '38 DHLI' : '42 DHLI')
-                      : (beefBreed === 'angus' ? '77 HLI' : beefBreed === 'brangus' ? '80 HLI' : '84 HLI')}
-                  </strong>
+                  <strong className="text-white text-xs font-mono">{breedThreshold} {livestockMode === 'dairy' ? 'DHLI' : 'HLI'}</strong>
                 </div>
 
-                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                <div className="p-2.5 bg-black/40 rounded-xl border border-white/5">
                   <span className="text-[11px] text-slate-400 block">Respiración / Jadeo:</span>
                   <strong className="text-emerald-400 text-xs font-mono">
-                    {result.indexVal < thresholdLineValue ? '≤ 60 rpm (PS=0)' : result.indexVal < 50 ? '60 - 90 rpm (PS=1)' : result.indexVal < 75 ? '90 - 120 rpm (PS=2)' : '> 120 rpm (PS≥3)'}
+                    {result.indexVal < 25 ? '≤ 60 rpm (PS=0)' : result.indexVal < 50 ? '60 - 90 rpm (PS=1-2)' : result.indexVal < 75 ? '90 - 120 rpm (PS=2.5-3)' : '> 120 rpm (PS≥3.5)'}
                   </strong>
                 </div>
 
-                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
+                <div className="p-2.5 bg-black/40 rounded-xl border border-white/5">
                   <span className="text-[11px] text-slate-400 block">Sombra mitigada:</span>
                   <strong className={hasShade ? 'text-teal-300 text-xs' : 'text-amber-300 text-xs'}>
-                    {hasShade ? '80% (Activa: -' + bgtRelief + '°C BGT)' : '0% (A pleno sol)'}
+                    {hasShade ? `80% (-${bgtRelief}°C BGT)` : 'Inactiva (Pleno sol)'}
                   </strong>
                 </div>
 
-                <div className="p-2 bg-black/40 rounded-xl border border-white/5">
-                  <span className="text-[11px] text-slate-400 block">Descanso nocturno:</span>
+                <div className="p-2.5 bg-black/40 rounded-xl border border-white/5">
+                  <span className="text-[11px] text-slate-400 block">Ventana nocturna (Hrecup):</span>
                   <strong className={`text-xs font-mono ${nightCoolingHours >= 6 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {nightCoolingHours}h ({nightCoolingHours >= 6 ? 'Óptimo' : 'Alerta'})
+                    {nightCoolingHours}h ({nightCoolingHours >= 6 ? 'Óptima' : nightCoolingHours >= 4 ? 'Moderada' : 'Crítica'})
                   </strong>
                 </div>
               </div>
@@ -625,7 +658,7 @@ export default function HomePage() {
 
           </div>
 
-          {/* COLUMNA DERECHA: CONTROLES, RAZAS Y 3. DOBLE ÍNDICE EVIDENTE */}
+          {/* COLUMNA DERECHA: CONTROLES, RAZAS Y DOBLE ÍNDICE BIOFÍSICO */}
           <div className="lg:col-span-5 space-y-4">
             
             {/* Buscador */}
@@ -678,7 +711,7 @@ export default function HomePage() {
                   hasShade ? 'bg-teal-600/30 border-teal-500 text-teal-300 shadow-lg shadow-teal-500/20' : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                 }`}
               >
-                {hasShade ? <Trees className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                {hasShade ? <Trees className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
                 {hasShade ? 'Con sombra (80%)' : 'A pleno sol'}
               </button>
               <button
@@ -694,7 +727,7 @@ export default function HomePage() {
               onClick={() => setShowFinanceModal(true)}
               className="w-full py-2.5 bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-white font-bold rounded-xl text-xs md:text-sm border border-amber-500/30 flex items-center justify-center gap-2 shadow-lg"
             >
-              <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora ROI
+              <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y ROI (Ecuaciones 17 - 20)
             </button>
 
             {/* Coordenadas con ejemplos en placeholder */}
@@ -728,7 +761,7 @@ export default function HomePage() {
             <div className="grid grid-cols-2 gap-3 text-xs md:text-sm">
               <div>
                 <label className="text-xs text-slate-300 font-semibold block mb-1">
-                  {livestockMode === 'dairy' ? 'Raza lechera' : 'Biotipo cárnico'}
+                  {livestockMode === 'dairy' ? 'Raza / Biotipo lechero' : 'Biotipo cárnico'}
                 </label>
                 {livestockMode === 'dairy' ? (
                   <select
@@ -738,8 +771,8 @@ export default function HomePage() {
                   >
                     <option value="holstein">Holstein / Frisón (Umbral 22-25)</option>
                     <option value="jersey">Jersey (Umbral 32 - Tolerancia +7)</option>
-                    <option value="girolando">Girolando (Umbral 38 - Trópico)</option>
-                    <option value="cross">Doble propósito (Umbral 42)</option>
+                    <option value="girolando">Girolando (Umbral 38 - Adaptación trópico)</option>
+                    <option value="cross">Doble propósito / Criollo (Umbral 42)</option>
                   </select>
                 ) : (
                   <select
@@ -756,7 +789,7 @@ export default function HomePage() {
 
               <div>
                 <label className="text-xs text-slate-300 font-semibold block mb-1">
-                  {livestockMode === 'dairy' ? 'Producción diaria esperada' : 'Manejo nutricional'}
+                  {livestockMode === 'dairy' ? 'Nivel de producción diaria' : 'Manejo nutricional'}
                 </label>
                 {livestockMode === 'dairy' ? (
                   <select
@@ -764,9 +797,9 @@ export default function HomePage() {
                     onChange={(e) => setYieldLevel(e.target.value as YieldLevel)}
                     className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium"
                   >
-                    <option value="high">Alta producción (&gt; 35 L/día)</option>
-                    <option value="medium">Producción media (20-30 L/día)</option>
-                    <option value="low">Baja producción (&lt; 15 L/día)</option>
+                    <option value="high">Alta producción (&gt; 35 kg/día, k=0.14)</option>
+                    <option value="medium">Producción media (20-30 kg/día, k=0.08)</option>
+                    <option value="low">Baja producción (&lt; 15 kg/día, k=0.05)</option>
                   </select>
                 ) : (
                   <select className="w-full bg-[#0D1512] border border-white/10 rounded-xl px-3 py-2 text-xs md:text-sm text-white font-medium">
@@ -778,51 +811,53 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 3. DOBLE ÍNDICE EVIDENTE: BASE AMBIENTAL (PLENO SOL) VS. EFECTIVO CORREGIDO */}
+            {/* DOBLE ÍNDICE BIOFÍSICO: AMBIENTAL MACROCLIMÁTICO VS EFECTIVO EN HATO */}
             <div className="grid grid-cols-2 gap-3">
               
-              {/* Tarjeta 1: Índice Ambiental Base (Sin sombra / Pleno sol) */}
+              {/* Tarjeta 1: Carga Térmica Ambiental Sin Mitigar */}
               <div className="p-4 rounded-3xl border border-white/10 bg-[#0C1511] shadow-xl space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Índice base (A pleno sol)
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                  Índice bioclimático ambiental
                 </span>
-                <div className="flex items-baseline gap-1.5">
+                <span className="text-[11px] text-slate-500 block leading-tight">Macroclima a pleno sol (testigo)</span>
+                <div className="flex items-baseline gap-1.5 pt-1">
                   <span className="text-3xl font-black font-mono text-slate-200">
                     {rawResult.indexVal}
                   </span>
                   <span className="text-xs text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
                 </div>
-                <div className="text-[11px] font-semibold text-slate-300">
+                <div className="text-xs font-semibold text-slate-300">
                   {rawResult.category}
                 </div>
-                <div className="text-[10px] text-slate-400 border-t border-white/5 pt-1">
+                <div className="text-xs text-slate-400 border-t border-white/5 pt-1.5">
                   BGT testigo: <strong>{rawBGT} °C</strong>
                 </div>
               </div>
 
-              {/* Tarjeta 2: Índice Corregido Efectivo (Con sombra activa + biotipo racial) */}
+              {/* Tarjeta 2: Carga Térmica Efectiva en el Hato (Modulada por Raza y Sombra) */}
               <div className="p-4 rounded-3xl border border-emerald-500/40 bg-[#0D1914] shadow-xl space-y-1 relative overflow-hidden">
-                <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">
-                  Índice corregido en hato
+                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider block">
+                  Carga térmica efectiva en hato
                 </span>
-                <div className="flex items-baseline gap-1.5">
+                <span className="text-[11px] text-emerald-400/70 block leading-tight">Ajustada por sombra y biotipo</span>
+                <div className="flex items-baseline gap-1.5 pt-1">
                   <span className="text-3xl font-black font-mono text-white" style={{ color: result.color }}>
-                    {result.indexVal}
+                    {effectiveHerdIndex}
                   </span>
                   <span className="text-xs text-slate-400">/ {livestockMode === 'dairy' ? '100' : '130'}</span>
                 </div>
-                <div className="text-[11px] font-bold" style={{ color: result.color }}>
+                <div className="text-xs font-bold" style={{ color: result.color }}>
                   {result.category}
                 </div>
 
                 {/* Badge de alivio térmico obtenido */}
                 {thermalRelief > 0 ? (
-                  <div className="text-[10px] text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-md font-bold flex items-center gap-1 border border-emerald-500/30">
-                    <TrendingDown className="w-3 h-3 text-emerald-400" /> Alivio: -{thermalRelief} pts
+                  <div className="text-xs text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-md font-bold flex items-center gap-1 border border-emerald-500/30 mt-1">
+                    <TrendingDown className="w-3.5 h-3.5 text-emerald-400" /> Alivio: -{thermalRelief} pts
                   </div>
                 ) : (
-                  <div className="text-[10px] text-slate-400 border-t border-white/5 pt-1">
-                    BGT: <strong>{result.bgt} °C</strong>
+                  <div className="text-xs text-slate-400 border-t border-white/5 pt-1.5">
+                    BGT en hato: <strong>{result.bgt} °C</strong>
                   </div>
                 )}
               </div>
@@ -832,27 +867,27 @@ export default function HomePage() {
             {/* Cuadrícula de Clima de 2x2 */}
             <div className="grid grid-cols-2 gap-2 text-xs md:text-sm">
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Temperatura</span>
+                <span className="text-xs text-slate-400 block">Temperatura (Ta)</span>
                 <span className="text-lg font-bold font-mono text-white">{temp} °C</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Humedad</span>
+                <span className="text-xs text-slate-400 block">Humedad relativa (RH)</span>
                 <span className="text-lg font-bold font-mono text-white">{rh} %</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Viento</span>
+                <span className="text-xs text-slate-400 block">Viento (WS)</span>
                 <span className="text-lg font-bold font-mono text-white">{ws} m/s</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Radiación incidente</span>
+                <span className="text-xs text-slate-400 block">Radiación incidente (SR)</span>
                 <span className="text-lg font-bold font-mono text-white">{hasShade ? `${(sr * 0.2).toFixed(0)} W/m² (Sombra)` : `${sr} W/m²`}</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Globo negro (BGT)</span>
+                <span className="text-xs text-slate-400 block">Globo negro (BGT Ecuación 10)</span>
                 <span className="text-base font-bold font-mono text-amber-400">{result.bgt} °C</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Impacto productivo</span>
+                <span className="text-xs text-slate-400 block">Merma esperada (Ecuación 16)</span>
                 <span className="text-base font-bold font-mono text-red-400">
                   {livestockMode === 'dairy'
                     ? `-${(result as any).milkLoss} L/vaca/día`
@@ -865,7 +900,7 @@ export default function HomePage() {
 
         </div>
 
-        {/* 2. SIMULADOR MULTIESCALA: SELECTOR DIRECTO DE ESCENARIOS IPCC DENTRO DEL GRÁFICO */}
+        {/* SIMULADOR MULTIESCALA: COMPARATIVA DE ESCENARIOS IPCC SEGÚN ECUACIÓN 21 */}
         <div className="bg-[#0A110D] p-6 rounded-3xl border border-emerald-500/20 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div>
@@ -891,7 +926,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Selectores de Escenario y Fecha */}
+            {/* Selectores de Escenario IPCC y Fecha */}
             <div className="flex flex-wrap items-center gap-2 text-xs md:text-sm">
               
               {/* SELECTOR DE ESCENARIOS IPCC DIRECTO EN EL GRÁFICO */}
@@ -1048,7 +1083,7 @@ export default function HomePage() {
         context={{
           placeName,
           livestockMode,
-          indexVal: result.indexVal,
+          indexVal: effectiveHerdIndex,
           category: result.category,
           temp,
           rh,
@@ -1187,7 +1222,7 @@ export default function HomePage() {
               <p><strong>1. Búsqueda y geolocalización:</strong> Puedes escribir el municipio en la barra de búsqueda superior, activar tu sensor GPS o ingresar coordenadas manuales con los ejemplos suministrados.</p>
               <p><strong>2. Interpretación de los índices:</strong></p>
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Leche (DHLI):</strong> Umbral en 25 (con ajustes según raza: Holstein 22-25, Jersey 32, Girolando 38, Doble propósito 42). Valores superiores implican caída en la síntesis de leche.</li>
+                <li><strong>Leche (DHLI):</strong> Umbral en 25 (con ajustes según raza: Holstein 22-25, Jersey 32, Girolando 38, Doble propósito 42). Valores superiores implican caída en la síntesis de leche según Ecuación 16.</li>
                 <li><strong>Carne (HLI):</strong> Umbral en 77 (Angus 77, Brangus 80, Brahman 84). Valores superiores causan disminución en el consumo voluntario de materia seca.</li>
               </ul>
               <p><strong>3. Mitigación con sombra:</strong> El botón de sombra simula la intercepción del 80% de radiación directa (árboles en silvopastoreo o polisombra), amortiguando la temperatura BGT.</p>
@@ -1199,35 +1234,35 @@ export default function HomePage() {
                 download="Manual_Usuario_Estres_Termico.pdf"
                 className="px-4 py-2 bg-emerald-500 text-black font-bold rounded-xl text-xs md:text-sm flex items-center gap-1.5 shadow-lg"
               >
-                <Download className="w-4 h-4" /> Descargar manual en PDF
+                <Download className="w-3.5 h-3.5" /> Descargar manual en PDF
               </a>
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL DE LA CALCULADORA FINANCIERA */}
+      {/* MODAL DE LA CALCULADORA FINANCIERA (ECUACIONES 17 - 20) */}
       {showFinanceModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#0C1410] rounded-3xl max-w-xl w-full p-6 space-y-4 border border-amber-500/30 shadow-2xl">
+          <div className="bg-[#0C1410] rounded-3xl max-w-2xl w-full p-6 space-y-4 border border-amber-500/30 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
               <h3 className="font-bold text-base text-white flex items-center gap-1.5">
-                <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y retorno (ROI)
+                <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y retorno de inversión (ROI - Ecuaciones 17 a 20)
               </h3>
               <button onClick={() => setShowFinanceModal(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs md:text-sm">
               <div>
-                <label className="text-slate-300 block mb-0.5">Animales en lote:</label>
+                <label className="text-slate-300 block mb-0.5">Animales en producción (Nanimales):</label>
                 <input type="number" min="1" value={animalCount} onChange={(e) => setAnimalCount(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
               <div>
-                <label className="text-slate-300 block mb-0.5">Precio unitario ($):</label>
+                <label className="text-slate-300 block mb-0.5">Precio unitario producto ($/L o $/kg):</label>
                 <input type="number" min="0" value={unitPrice} onChange={(e) => setUnitPrice(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
               <div>
-                <label className="text-slate-300 block mb-0.5">Moneda:</label>
+                <label className="text-slate-300 block mb-0.5">Moneda liquidación:</label>
                 <select value={currencySymbol} onChange={(e) => setCurrencySymbol(e.target.value)} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-semibold">
                   <option value="COP ($)">COP ($)</option>
                   <option value="USD ($)">USD ($)</option>
@@ -1237,58 +1272,55 @@ export default function HomePage() {
                 </select>
               </div>
               <div>
-                <label className="text-slate-300 block mb-0.5">Inversión en sombra:</label>
+                <label className="text-slate-300 block mb-0.5">Inversión en infraestructura (Costo):</label>
                 <input type="number" min="0" value={mitigationCost} onChange={(e) => setMitigationCost(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
             </div>
 
+            {/* Balances modelados según Ecuación 17, 18, 19 y 20 */}
             <div className="grid grid-cols-3 gap-3 pt-2 text-center">
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-xs text-slate-400 block">Pérdida diaria</span>
-                <span className="text-base md:text-lg font-bold text-amber-400 font-mono">${dailyMoneyLost.toLocaleString()}</span>
+                <span className="text-xs text-slate-400 block">Pérdida en hato (Ecuación 18)</span>
+                <span className="text-base md:text-lg font-bold text-amber-400 font-mono">${dailyMoneyLost.toLocaleString()} /día</span>
+                <span className="text-[11px] text-slate-500 block">${monthlyMoneyLost.toLocaleString()}/mes</span>
               </div>
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-xs text-slate-400 block">Pérdida mensual</span>
-                <span className="text-base md:text-lg font-bold text-red-400 font-mono">${monthlyMoneyLost.toLocaleString()}</span>
+                <span className="text-xs text-slate-400 block">Ahorro mitigado (Ecuación 19)</span>
+                <span className="text-base md:text-lg font-bold text-emerald-400 font-mono">${monthlySavingsAttributable.toLocaleString()}</span>
+                <span className="text-[11px] text-slate-500 block">Mensual atribuible a sombra</span>
               </div>
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-xs text-slate-400 block">Retorno (ROI)</span>
+                <span className="text-xs text-slate-400 block">Amortización ROI (Ecuación 20)</span>
                 <span className="text-base md:text-lg font-bold text-emerald-400 font-mono">{roiMonths} meses</span>
+                <span className="text-[11px] text-slate-500 block">Retorno de capital neto</span>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* FOOTER OFICIAL CON ENLACES ORCID */}
+      {/* FOOTER OFICIAL CON AUTORES Y ORCID */}
       <footer className="border-t border-white/10 mt-12 pt-6 pb-12 bg-black text-slate-300 text-xs md:text-sm">
         <div className="max-w-7xl mx-auto px-4 md:px-8 space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-3">
             <div>
               <span className="text-sm md:text-base font-bold text-white block">Monitor global de estrés térmico bovino</span>
-              <span className="text-xs text-slate-400">Modelación bioclimática zootécnica de precisión</span>
+              <span className="text-xs text-slate-400">Grupo de Investigación GIAZ &bull; Universidad Católica de Oriente (UCO)</span>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3">
             <a href="https://orcid.org/0000-0001-7064-6753" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs md:text-sm">William Armando Tapie Canacuan</div>
-                <div className="text-xs text-slate-400">ORCID: 0000-0001-7064-6753</div>
-              </div>
-            </a>
-
-            <a href="https://orcid.org/0001-6651-3819" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
-              <div>
-                <div className="font-semibold text-slate-200 text-xs md:text-sm">Carlos Eduardo Giraldo Sanchez</div>
-                <div className="text-xs text-slate-400">ORCID: 0001-6651-3819</div>
+                <div className="font-semibold text-slate-200 text-xs md:text-sm">William Armando Tapie-Canacuan</div>
+                <div className="text-xs text-slate-400">ORCID: 0000-0001-7064-6753 &bull; Corresponding Author</div>
               </div>
             </a>
 
             <a href="https://orcid.org/0009-0002-0122-8667" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs md:text-sm">Juan Fernando Manrique Hincapie</div>
-                <div className="text-xs text-slate-400">ORCID: 0009-0002-0122-8667</div>
+                <div className="font-semibold text-slate-200 text-xs md:text-sm">Juan Fernando Manrique-Hincapie</div>
+                <div className="text-xs text-slate-400">ORCID: 0009-0002-0122-8667 &bull; Co-author</div>
               </div>
             </a>
           </div>
