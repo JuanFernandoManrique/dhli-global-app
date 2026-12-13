@@ -570,21 +570,40 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Animal 3D (4 columnas) */}
+            {/* Animal 3D con aceleración de carga inmediata y poster preliminar */}
             <div
               className="md:col-span-4 h-56 md:h-64 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
               style={{
                 filter: `drop-shadow(0 0 30px ${result.color}88)`,
               }}
             >
-              {React.createElement('model-viewer', {
-                src: livestockMode === 'dairy' ? '/models/cow-dairy.glb' : '/models/bull-beef.glb',
-                'camera-controls': true,
-                'auto-rotate': true,
-                'shadow-intensity': '1',
-                'rotation-per-second': '28deg',
-                style: { width: '100%', height: '100%', background: 'transparent', outline: 'none' }
-              })}
+              {React.createElement(
+                'model-viewer',
+                {
+                  src: livestockMode === 'dairy' ? '/models/cow-dairy.glb' : '/models/bull-beef.glb',
+                  // Si luego guardas fotos .webp/.png de los modelos en public/models, puedes descomentar la siguiente línea:
+                  // poster: livestockMode === 'dairy' ? '/models/cow-poster.webp' : '/models/bull-poster.webp',
+                  'camera-controls': true,
+                  'auto-rotate': true,
+                  'shadow-intensity': '1',
+                  'rotation-per-second': '28deg',
+                  loading: 'eager',         // 👈 Inicia descarga de inmediato
+                  reveal: 'auto',          // 👈 Muestra tan pronto esté listo
+                  'interpolation-decay': '200',
+                  style: { width: '100%', height: '100%', background: 'transparent', outline: 'none' }
+                },
+                <div
+                  slot="poster"
+                  className="w-full h-full flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-emerald-950/20"
+                >
+                  <span className="text-5xl animate-pulse">
+                    {livestockMode === 'dairy' ? '🐄' : '🐂'}
+                  </span>
+                  <span className="text-xs font-semibold text-emerald-300">
+                    Cargando modelo 3D...
+                  </span>
+                </div>
+              )}
             </div>
 
           </div>
