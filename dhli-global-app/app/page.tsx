@@ -727,7 +727,7 @@ export default function HomePage() {
               onClick={() => setShowFinanceModal(true)}
               className="w-full py-2.5 bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-white font-bold rounded-xl text-xs md:text-sm border border-amber-500/30 flex items-center justify-center gap-2 shadow-lg"
             >
-              <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y ROI (Ecuaciones 17 - 20)
+              <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y ROI
             </button>
 
             {/* Coordenadas con ejemplos en placeholder */}
@@ -1247,7 +1247,7 @@ export default function HomePage() {
           <div className="bg-[#0C1410] rounded-3xl max-w-2xl w-full p-6 space-y-4 border border-amber-500/30 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
               <h3 className="font-bold text-base text-white flex items-center gap-1.5">
-                <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y retorno de inversión (ROI - Ecuaciones 17 a 20)
+                <DollarSign className="w-4 h-4 text-amber-400" /> Calculadora de pérdidas y retorno de inversión
               </h3>
               <button onClick={() => setShowFinanceModal(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
