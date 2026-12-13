@@ -434,7 +434,7 @@ export default function HomePage() {
       
       {/* PANTALLA INICIAL DE SELECCIÓN */}
       {showWelcomeSplash && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl border border-emerald-500/30 shadow-2xl max-w-xl w-full p-8 text-center space-y-6">
             <div>
               <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">Plataforma zootécnica de precisión</span>
@@ -1103,7 +1103,7 @@ export default function HomePage() {
 
       {/* MODAL DE NOTICIAS CON CLAVE: 987651234 */}
       {showNewsAdminModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl max-w-md w-full p-6 space-y-4 border border-emerald-500/30 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
               <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
@@ -1210,7 +1210,7 @@ export default function HomePage() {
 
       {/* MODAL DEL MANUAL DE USUARIO */}
       {showManualModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl max-w-xl w-full p-6 space-y-4 border border-emerald-500/30 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
               <h3 className="font-bold text-base text-white flex items-center gap-1.5">
@@ -1244,7 +1244,7 @@ export default function HomePage() {
 
       {/* MODAL DE LA CALCULADORA FINANCIERA (ECUACIONES 17 - 20) */}
       {showFinanceModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-[#0C1410] rounded-3xl max-w-2xl w-full p-6 space-y-4 border border-amber-500/30 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/10 pb-2">
               <h3 className="font-bold text-base text-white flex items-center gap-1.5">
@@ -1255,7 +1255,7 @@ export default function HomePage() {
 
             <div className="grid grid-cols-2 gap-3 text-xs md:text-sm">
               <div>
-                <label className="text-slate-300 block mb-0.5">Animales en producción (Nanimales):</label>
+                <label className="text-slate-300 block mb-0.5">Número de animales en producción:</label>
                 <input type="number" min="1" value={animalCount} onChange={(e) => setAnimalCount(Number(e.target.value))} className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-bold" />
               </div>
               <div>
@@ -1280,17 +1280,17 @@ export default function HomePage() {
 
             <div className="grid grid-cols-3 gap-3 pt-2 text-center">
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-xs text-slate-400 block">Pérdida en hato (Ecuación 18)</span>
+                <span className="text-xs text-slate-400 block">Pérdida en hato</span>
                 <span className="text-base md:text-lg font-bold text-amber-400 font-mono">${dailyMoneyLost.toLocaleString()} /día</span>
                 <span className="text-[11px] text-slate-500 block">${monthlyMoneyLost.toLocaleString()}/mes</span>
               </div>
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-xs text-slate-400 block">Ahorro mitigado (Ecuación 19)</span>
+                <span className="text-xs text-slate-400 block">Ahorro mitigado</span>
                 <span className="text-base md:text-lg font-bold text-emerald-400 font-mono">${monthlySavingsAttributable.toLocaleString()}</span>
                 <span className="text-[11px] text-slate-500 block">Mensual atribuible a sombra</span>
               </div>
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
-                <span className="text-xs text-slate-400 block">Amortización ROI (Ecuación 20)</span>
+                <span className="text-xs text-slate-400 block">Amortización ROI</span>
                 <span className="text-base md:text-lg font-bold text-emerald-400 font-mono">{roiMonths} meses</span>
                 <span className="text-[11px] text-slate-500 block">Retorno de capital neto</span>
               </div>

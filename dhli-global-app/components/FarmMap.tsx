@@ -55,7 +55,7 @@ export default function FarmMap({ lat, lon, onLocationChange, heatLevel = 45 }: 
   const heatColor = heatLevel < 25 ? '#10B981' : heatLevel < 50 ? '#FBBF24' : heatLevel < 75 ? '#F97316' : '#EF4444';
 
   return (
-    <div className="relative w-full h-full min-h-[520px] rounded-3xl overflow-hidden shadow-2xl border border-emerald-500/20 bg-slate-950">
+    <div className="relative isolate z-0 w-full h-full min-h-[520px] rounded-3xl overflow-hidden shadow-2xl border border-emerald-500/20 bg-slate-950">
       <MapContainer
         center={[lat, lon]}
         zoom={16}
