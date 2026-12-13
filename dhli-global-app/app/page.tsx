@@ -1223,7 +1223,7 @@ export default function HomePage() {
               <p><strong>1. Búsqueda y geolocalización:</strong> Puedes escribir el municipio en la barra de búsqueda superior, activar tu sensor GPS o ingresar coordenadas manuales con los ejemplos suministrados.</p>
               <p><strong>2. Interpretación de los índices:</strong></p>
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Leche (DHLI):</strong> Umbral en 25 (con ajustes según raza: Holstein 22-25, Jersey 32, Girolando 38, Doble propósito 42). Valores superiores implican caída en la síntesis de leche según Ecuación 16.</li>
+                <li><strong>Leche (DHLI):</strong> Umbral en 25 (con ajustes según raza: Holstein 22-25, Jersey 32, Girolando 38, Doble propósito 42). Valores superiores implican caída en la producción de leche.</li>
                 <li><strong>Carne (HLI):</strong> Umbral en 77 (Angus 77, Brangus 80, Brahman 84). Valores superiores causan disminución en el consumo voluntario de materia seca.</li>
               </ul>
               <p><strong>3. Mitigación con sombra:</strong> El botón de sombra simula la intercepción del 80% de radiación directa (árboles en silvopastoreo o polisombra), amortiguando la temperatura BGT.</p>
