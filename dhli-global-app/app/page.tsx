@@ -903,11 +903,11 @@ export default function HomePage() {
                 <span className="text-lg font-bold font-mono text-white">{hasShade ? `${(sr * 0.2).toFixed(0)} W/m² (Sombra)` : `${sr} W/m²`}</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Globo negro (BGT Ecuación 10)</span>
+                <span className="text-xs text-slate-400 block">Temperatura en globo negro (BGT)</span>
                 <span className="text-base font-bold font-mono text-amber-400">{result.bgt} °C</span>
               </div>
               <div className="p-3 bg-[#0D1512] rounded-2xl border border-white/5 space-y-0.5">
-                <span className="text-xs text-slate-400 block">Merma esperada (Ecuación 16)</span>
+                <span className="text-xs text-slate-400 block">Merma esperada</span>
                 <span className="text-base font-bold font-mono text-red-400">
                   {livestockMode === 'dairy'
                     ? `-${(result as any).milkLoss} L/vaca/día`
@@ -925,7 +925,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div>
               <h3 className="font-bold text-base md:text-lg text-white">
-                Simulador de la variación de {livestockMode === 'dairy' ? 'DHLI' : 'HLI'}: selecciona el año, mes y día
+                Simulador de la variación de {livestockMode === 'dairy' ? 'DHLI' : 'HLI'}: selecciona el escenario, año, mes y día
               </h3>
               <div className="flex items-center gap-1.5 text-xs md:text-sm text-emerald-400 font-mono mt-0.5">
                 <button onClick={() => setDrillLevel('year')} className={drillLevel === 'year' ? 'font-bold text-white underline' : 'hover:text-white'}>
