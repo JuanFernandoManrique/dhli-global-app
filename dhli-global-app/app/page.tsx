@@ -1320,7 +1320,7 @@ export default function HomePage() {
             <a href="https://orcid.org/0001-6651-3819" target="_blank" rel="noopener noreferrer" className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 flex items-center gap-2 transition">
               <div>
                 <div className="font-semibold text-slate-200 text-xs truncate">Carlos Eduardo Giraldo Sanchez</div>
-                <div className="text-[10px] text-slate-400">ORCID: 0001-6651-3819</div>
+                <div className="text-[10px] text-slate-400">ORCID: 0000-0001-6651-3819</div>
               </div>
             </a>
 
