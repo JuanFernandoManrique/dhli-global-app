@@ -172,10 +172,10 @@ export default function HomePage() {
   } else {
     breedThreshold = beefBreed === 'angus' ? 77.0 : beefBreed === 'brangus' ? 80.0 : 84.0;
   }
-    // ✅ AGREGA ESTA LÍNEA:
+
   const thresholdLineValue = breedThreshold;
 
-  // Índice efectivo normalizado por susceptibilidad genética (para que la raza y producción modulen la sensación térmica)
+  // Índice efectivo normalizado por susceptibilidad genética
   const baseStandard = livestockMode === 'dairy' ? 25.0 : 77.0;
   const geneticToleranceRatio = baseStandard / breedThreshold;
   const effectiveHerdIndex = Math.max(0, Math.min(
@@ -389,7 +389,6 @@ export default function HomePage() {
 
     return Array.from({ length: totalYears }, (_, i) => {
       const y = startYear + i;
-      // Tasas oficiales calibradas del manuscrito: 0.028°C/año (SSP2-4.5) y 0.048°C/año (SSP5-8.5)
       const warmingSSP245 = Math.max(0, (y - 2024) * 0.028 * 4.2);
       const warmingSSP585 = Math.max(0, (y - 2024) * 0.048 * 4.2);
       return {
@@ -523,7 +522,7 @@ export default function HomePage() {
 
       <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
 
-        {/* HERO: CARRUSEL CON ANIMAL 3D MÁS GRANDE (h-64 md:h-72) */}
+        {/* HERO: CARRUSEL CON IMAGEN DE NOTICIA MÁS GRANDE Y ANIMAL 3D */}
         <div className="relative rounded-3xl border border-white/10 p-6 md:p-8 bg-gradient-to-r from-emerald-950/20 via-[#0A120E] to-black shadow-2xl overflow-hidden">
           <div className="flex justify-between items-center mb-3">
             <div className="flex items-center gap-2">
@@ -541,16 +540,17 @@ export default function HomePage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             
-            <div className="md:col-span-5 space-y-2">
-              <h2 className="text-xl md:text-2xl font-black text-white leading-tight">
+            {/* Texto de la noticia con espacio optimizado (4 columnas) */}
+            <div className="md:col-span-4 space-y-2">
+              <h2 className="text-lg md:text-xl font-black text-white leading-tight">
                 {newsList[activeNewsIdx]?.title}
               </h2>
-              <p className="text-xs md:text-sm text-slate-300 leading-relaxed font-normal">
+              <p className="text-xs md:text-sm text-slate-300 leading-relaxed font-normal line-clamp-3">
                 {newsList[activeNewsIdx]?.summary}
               </p>
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2 pt-1">
                 {newsList.map((_, i) => (
                   <button
                     key={i}
@@ -561,17 +561,18 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="md:col-span-3 h-44 rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+            {/* 1. IMAGEN DEL ENUNCIADO / NOTICIA MÁS GRANDE (4 columnas y mayor altura) */}
+            <div className="md:col-span-4 h-56 md:h-64 rounded-2xl overflow-hidden border border-white/10 shadow-xl">
               <img
                 src={newsList[activeNewsIdx]?.imageUrl}
                 alt="Noticia"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transform hover:scale-105 transition duration-500"
               />
             </div>
 
-            {/* Animal 3D de Gran Tamaño */}
+            {/* Animal 3D (4 columnas) */}
             <div
-              className="md:col-span-4 h-64 md:h-72 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
+              className="md:col-span-4 h-56 md:h-64 flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-all duration-700"
               style={{
                 filter: `drop-shadow(0 0 30px ${result.color}88)`,
               }}
@@ -592,7 +593,7 @@ export default function HomePage() {
         {/* DISTRIBUCIÓN EN 2 COLUMNAS */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + EVALUACIÓN FISIOLÓGICA CLÍNICA RESTAURADA (TABLA 1 DEL MANUSCRITO) */}
+          {/* COLUMNA IZQUIERDA: GLOBO 3D / MAPA 2D + DIAGNÓSTICO FISIOLÓGICO CLÍNICO */}
           <div className="lg:col-span-7 space-y-4">
             
             <div className="relative rounded-3xl overflow-hidden border border-emerald-500/20 bg-[#080E0C] shadow-2xl h-[520px] w-full">
@@ -929,7 +930,7 @@ export default function HomePage() {
             {/* Selectores de Escenario IPCC y Fecha */}
             <div className="flex flex-wrap items-center gap-2 text-xs md:text-sm">
               
-              {/* SELECTOR DE ESCENARIOS IPCC DIRECTO EN EL GRÁFICO */}
+              {/* Selector de escenarios interactivo */}
               <div className="flex bg-black/60 p-1 rounded-xl border border-white/10 text-xs font-semibold">
                 <button
                   onClick={() => setChartScenarioView('both')}
@@ -1277,7 +1278,6 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Balances modelados según Ecuación 17, 18, 19 y 20 */}
             <div className="grid grid-cols-3 gap-3 pt-2 text-center">
               <div className="bg-black/40 p-3 rounded-xl border border-white/5">
                 <span className="text-xs text-slate-400 block">Pérdida en hato (Ecuación 18)</span>
@@ -1299,7 +1299,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* FOOTER OFICIAL CON AUTORES Y ORCID */}
+      {/* 2. FOOTER OFICIAL CON LOS 3 AUTORES EN UNA SOLA LÍNEA HORIZONTAL */}
       <footer className="border-t border-white/10 mt-12 pt-6 pb-12 bg-black text-slate-300 text-xs md:text-sm">
         <div className="max-w-7xl mx-auto px-4 md:px-8 space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-3">
@@ -1309,25 +1309,25 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <a href="https://orcid.org/0000-0001-7064-6753" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
+          <div className="pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-3">
+            <a href="https://orcid.org/0000-0001-7064-6753" target="_blank" rel="noopener noreferrer" className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 flex items-center gap-2 transition">
               <div>
-                <div className="font-semibold text-slate-200 text-xs">William Armando Tapie Canacuan</div>
-                <div className="text-[10px] text-slate-500">ORCID: 0000-0001-7064-6753</div>
+                <div className="font-semibold text-slate-200 text-xs truncate">William Armando Tapie Canacuan</div>
+                <div className="text-[10px] text-slate-400">ORCID: 0000-0001-7064-6753</div>
               </div>
             </a>
 
-            <a href="https://orcid.org/0001-6651-3819" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
+            <a href="https://orcid.org/0001-6651-3819" target="_blank" rel="noopener noreferrer" className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 flex items-center gap-2 transition">
               <div>
-                <div className="font-semibold text-slate-200 text-xs">Carlos Eduardo Giraldo Sanchez</div>
-                <div className="text-[10px] text-slate-500">ORCID: 0001-6651-3819</div>
+                <div className="font-semibold text-slate-200 text-xs truncate">Carlos Eduardo Giraldo Sanchez</div>
+                <div className="text-[10px] text-slate-400">ORCID: 0001-6651-3819</div>
               </div>
             </a>
 
-            <a href="https://orcid.org/0009-0002-0122-8667" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
+            <a href="https://orcid.org/0009-0002-0122-8667" target="_blank" rel="noopener noreferrer" className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 flex items-center gap-2 transition">
               <div>
-                <div className="font-semibold text-slate-200 text-xs">Juan Fernando Manrique Hincapie</div>
-                <div className="text-[10px] text-slate-500">ORCID: 0009-0002-0122-8667</div>
+                <div className="font-semibold text-slate-200 text-xs truncate">Juan Fernando Manrique Hincapie</div>
+                <div className="text-[10px] text-slate-400">ORCID: 0009-0002-0122-8667</div>
               </div>
             </a>
           </div>
