@@ -636,7 +636,7 @@ export default function HomePage() {
             <div className="bg-[#0C1511] p-5 rounded-3xl border border-emerald-500/30 shadow-xl space-y-3">
               <div className="flex justify-between items-center text-xs md:text-sm">
                 <span className="font-bold text-white flex items-center gap-1.5 text-sm md:text-base">
-                  <Activity className="w-5 h-5 text-emerald-400" /> Diagnóstico fisiológico y balance homeotérmico (Tabla 1)
+                  <Activity className="w-5 h-5 text-emerald-400" /> Diagnóstico fisiológico y balance homeotérmico
                 </span>
                 <span className="px-3 py-1 rounded-full text-xs font-bold border" style={{ backgroundColor: `${result.color}20`, borderColor: `${result.color}60`, color: result.color }}>
                   {result.category}
