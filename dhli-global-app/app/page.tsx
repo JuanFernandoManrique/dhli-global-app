@@ -648,7 +648,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="p-2.5 bg-black/40 rounded-xl border border-white/5">
-                  <span className="text-[11px] text-slate-400 block">Ventana nocturna (Hrecup):</span>
+                  <span className="text-[11px] text-slate-400 block">Ventana nocturna:</span>
                   <strong className={`text-xs font-mono ${nightCoolingHours >= 6 ? 'text-emerald-400' : 'text-amber-400'}`}>
                     {nightCoolingHours}h ({nightCoolingHours >= 6 ? 'Óptima' : nightCoolingHours >= 4 ? 'Moderada' : 'Crítica'})
                   </strong>
@@ -1312,15 +1312,22 @@ export default function HomePage() {
           <div className="pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3">
             <a href="https://orcid.org/0000-0001-7064-6753" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs md:text-sm">William Armando Tapie-Canacuan</div>
-                <div className="text-xs text-slate-400">ORCID: 0000-0001-7064-6753 &bull; Corresponding Author</div>
+                <div className="font-semibold text-slate-200 text-xs">William Armando Tapie Canacuan</div>
+                <div className="text-[10px] text-slate-500">ORCID: 0000-0001-7064-6753</div>
+              </div>
+            </a>
+
+            <a href="https://orcid.org/0001-6651-3819" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
+              <div>
+                <div className="font-semibold text-slate-200 text-xs">Carlos Eduardo Giraldo Sanchez</div>
+                <div className="text-[10px] text-slate-500">ORCID: 0001-6651-3819</div>
               </div>
             </a>
 
             <a href="https://orcid.org/0009-0002-0122-8667" target="_blank" rel="noopener noreferrer" className="p-3 bg-white/5 rounded-xl border border-white/5 flex items-center gap-2">
               <div>
-                <div className="font-semibold text-slate-200 text-xs md:text-sm">Juan Fernando Manrique-Hincapie</div>
-                <div className="text-xs text-slate-400">ORCID: 0009-0002-0122-8667 &bull; Co-author</div>
+                <div className="font-semibold text-slate-200 text-xs">Juan Fernando Manrique Hincapie</div>
+                <div className="text-[10px] text-slate-500">ORCID: 0009-0002-0122-8667</div>
               </div>
             </a>
           </div>
